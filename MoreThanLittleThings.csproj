@@ -1,0 +1,251 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>MoreThanLittleThings</AssemblyName>
+    <RootNamespace>MoreThanLittleThings</RootNamespace>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <InformationalVersion>1.0.0</InformationalVersion>
+    <Authors>Zemo</Authors>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AppendTargetFrameworkToOutputPath>true</AppendTargetFrameworkToOutputPath>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <GameDir Condition="'$(GameDir)' == ''">$(SOTF_GAME_DIR)</GameDir>
+    <RedLoaderRoot Condition="'$(RedLoaderRoot)' == ''">$(GameDir)\_Redloader</RedLoaderRoot>
+    <RedLoaderDir Condition="'$(RedLoaderDir)' == ''">$(RedLoaderRoot)\net6</RedLoaderDir>
+    <GameLibsDir Condition="'$(GameLibsDir)' == ''">$(RedLoaderRoot)\Game</GameLibsDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="RedLoader">
+      <HintPath>$(RedLoaderDir)\RedLoader.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="SonsSdk">
+      <HintPath>$(RedLoaderDir)\SonsSdk.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>$(RedLoaderDir)\0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Il2CppInterop.Runtime">
+      <HintPath>$(RedLoaderDir)\Il2CppInterop.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Il2CppInterop.Common">
+      <HintPath>$(RedLoaderDir)\Il2CppInterop.Common.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Il2Cppmscorlib">
+      <HintPath>$(GameLibsDir)\Il2Cppmscorlib.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sons">
+      <HintPath>$(GameLibsDir)\Sons.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sons.Ai.Vail">
+      <HintPath>$(GameLibsDir)\Sons.Ai.Vail.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sons.Weapon">
+      <HintPath>$(GameLibsDir)\Sons.Weapon.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sons.Item">
+      <HintPath>$(GameLibsDir)\Sons.Item.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sons.FMOD">
+      <HintPath>$(GameLibsDir)\Sons.FMOD.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sons.Construction.Utils">
+      <HintPath>$(GameLibsDir)\Sons.Construction.Utils.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="FMOD.Unity">
+      <HintPath>$(GameLibsDir)\FMOD.Unity.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="bolt">
+      <HintPath>$(GameLibsDir)\bolt.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="bolt.user">
+      <HintPath>$(GameLibsDir)\bolt.user.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Endnight">
+      <HintPath>$(GameLibsDir)\Endnight.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Obi">
+      <HintPath>$(GameLibsDir)\Obi.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="BulletBallistics">
+      <HintPath>$(GameLibsDir)\BulletBallistics.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.AnimationModule">
+      <HintPath>$(GameLibsDir)\UnityEngine.AnimationModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sons.Areas">
+      <HintPath>$(GameLibsDir)\Sons.Areas.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sons.VFX">
+      <HintPath>$(GameLibsDir)\Sons.VFX.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sons.Atmosphere">
+      <HintPath>$(GameLibsDir)\Sons.Atmosphere.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sons.Physics">
+      <HintPath>$(GameLibsDir)\Sons.Physics.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sons.Construction">
+      <HintPath>$(GameLibsDir)\Sons.Construction.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sons.Utilities">
+      <HintPath>$(GameLibsDir)\Sons.Utilities.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sons.StatSystem">
+      <HintPath>$(GameLibsDir)\Sons.StatSystem.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sons.Gameplay.StatusEffects">
+      <HintPath>$(GameLibsDir)\Sons.Gameplay.StatusEffects.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sons.Environment">
+      <HintPath>$(GameLibsDir)\Sons.Environment.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sons.Interfaces">
+      <HintPath>$(GameLibsDir)\Sons.Interfaces.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.AIModule">
+      <HintPath>$(GameLibsDir)\UnityEngine.AIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sons.Multiplayer">
+      <HintPath>$(GameLibsDir)\Sons.Multiplayer.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sons.Animation.Mae">
+      <HintPath>$(GameLibsDir)\Sons.Animation.Mae.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(GameLibsDir)\UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.PhysicsModule">
+      <HintPath>$(GameLibsDir)\UnityEngine.PhysicsModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.InputSystem">
+      <HintPath>$(GameLibsDir)\Unity.InputSystem.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="AdvancedTerrainGrass">
+      <HintPath>$(GameLibsDir)\AdvancedTerrainGrass.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.RenderPipelines.Core.Runtime">
+      <HintPath>$(GameLibsDir)\Unity.RenderPipelines.Core.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.RenderPipelines.HighDefinition.Runtime">
+      <HintPath>$(GameLibsDir)\Unity.RenderPipelines.HighDefinition.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sons.Gui.Options">
+      <HintPath>$(GameLibsDir)\Sons.Gui.Options.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sons.UiElements">
+      <HintPath>$(GameLibsDir)\Sons.UiElements.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UI">
+      <HintPath>$(GameLibsDir)\UnityEngine.UI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sons.Gui">
+      <HintPath>$(GameLibsDir)\Sons.Gui.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.WindModule">
+      <HintPath>$(GameLibsDir)\UnityEngine.WindModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.IMGUIModule">
+      <HintPath>$(GameLibsDir)\UnityEngine.IMGUIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TextRenderingModule">
+      <HintPath>$(GameLibsDir)\UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sons.Lodding">
+      <HintPath>$(GameLibsDir)\Sons.Lodding.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.TextMeshPro">
+      <HintPath>$(GameLibsDir)\Unity.TextMeshPro.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.Addressables">
+      <HintPath>$(GameLibsDir)\Unity.Addressables.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.ParticleSystemModule">
+      <HintPath>$(GameLibsDir)\UnityEngine.ParticleSystemModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Forest\ForestTypes.txt" LogicalName="MoreThanLittleThings.Forest.ForestTypes.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="manifest.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <TargetPath>MoreThanLittleThings\manifest.json</TargetPath>
+    </None>
+    <None Update="Sounds\*.wav">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <TargetPath>MoreThanLittleThings\Sounds\%(Filename)%(Extension)</TargetPath>
+    </None>
+    <None Update="Heads\*.bin">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <TargetPath>MoreThanLittleThings\Heads\%(Filename)%(Extension)</TargetPath>
+    </None>
+  </ItemGroup>
+
+  <Target Name="ValidateGameDir" BeforeTargets="ResolveReferences">
+    <Error Condition="!Exists('$(GameLibsDir)\Sons.dll')" Text="Set SOTF_GAME_DIR or pass -p:GameDir to the Sons of the Forest install directory (it must contain _Redloader/Game/Sons.dll)." />
+  </Target>
+
+  <Target Name="DeployToGame" AfterTargets="Build" Condition="'$(Configuration)' == 'Release' And '$(GameDir)' != '' And Exists('$(GameDir)\Mods')">
+    <ItemGroup>
+      <ModFolderFiles Include="$(OutDir)MoreThanLittleThings\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(GameDir)\Mods" />
+    <Copy SourceFiles="@(ModFolderFiles)" DestinationFiles="@(ModFolderFiles->'$(GameDir)\Mods\MoreThanLittleThings\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Message Importance="high" Text="MoreThanLittleThings deployed to $(GameDir)\Mods" />
+  </Target>
+</Project>
