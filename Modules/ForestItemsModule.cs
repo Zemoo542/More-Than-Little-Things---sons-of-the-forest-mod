@@ -323,11 +323,9 @@ internal sealed class ForestItemsModule : IModule
     private const int IngredientTemplateId = 449;
     private const int ResultTemplateId = 455;
     private const float ScanInterval = 1f;
-    private const float RabbitWatchSeconds = 120f;
 
     private static readonly int HeldItemIdParam = Animator.StringToHash("RightHandHeldItemId");
     private static readonly int HeldItemIdFloatParam = Animator.StringToHash("RightHandHeldItemIdFloat");
-    private static readonly Dictionary<int, (Vector3 Position, float DiedAt)> DeadRabbits = new();
 
     internal static readonly ForestItem[] Items =
     {
@@ -436,7 +434,6 @@ internal sealed class ForestItemsModule : IModule
     private static bool _noticeDismissed;
     private static InventoryProps? _hookedProps;
     private static float _nextScan;
-    private static bool _rabbitLogged;
     private static float _traceUntil;
     private static readonly HashSet<int> RaisedItems = new();
     internal static readonly Dictionary<string, int> ProjectileOwners = new();
@@ -467,6 +464,7 @@ internal sealed class ForestItemsModule : IModule
         harmony.Patch(HarmonyLib.AccessTools.Method(typeof(PlayerInventory), nameof(PlayerInventory.GetMaxAmountOf)), postfix: new HarmonyLib.HarmonyMethod(typeof(ForestItemsModule), nameof(MaxAmountPostfix)));
         harmony.Patch(HarmonyLib.AccessTools.Method(typeof(PlayerInventory), nameof(PlayerInventory.HasRoomFor)), postfix: new HarmonyLib.HarmonyMethod(typeof(ForestItemsModule), nameof(HasRoomPostfix)));
         harmony.Patch(HarmonyLib.AccessTools.Method(typeof(PlayerInventory), nameof(PlayerInventory.GetAvailableSpaceForItem)), postfix: new HarmonyLib.HarmonyMethod(typeof(ForestItemsModule), nameof(SpacePostfix)));
+        harmony.Patch(HarmonyLib.AccessTools.Method(typeof(GatherablePickup), nameof(GatherablePickup.OnGatheringCompleteCallback)), prefix: new HarmonyLib.HarmonyMethod(typeof(ForestItemsModule), nameof(RabbitSkinningPrefix)));
         GlobalEvents.OnGUI.Subscribe(DrawNotice);
         try
         {
@@ -523,7 +521,6 @@ internal sealed class ForestItemsModule : IModule
 
     public void OnSceneChanged(bool inGame)
     {
-        DeadRabbits.Clear();
         ForestBehaviours.OnSceneChanged();
         ForestClimbing.Reset();
         foreach (var id in new List<int>(OriginalTitles.Keys))
@@ -562,7 +559,6 @@ internal sealed class ForestItemsModule : IModule
 
         _nextScan = Time.time + ScanInterval;
         ApplyCapacity();
-        SwapRabbitHides();
         ForestBehaviours.Slow();
     }
 
@@ -1503,51 +1499,41 @@ internal sealed class ForestItemsModule : IModule
         ui._titlePlural = $"{original.ShownPlural} ({bagTitle} equipped)";
     }
 
-    private static void SwapRabbitHides()
+    private static void RabbitSkinningPrefix(GatherablePickup __instance)
     {
-        if (Find(RabbitHideId) == null)
+        if (!_registered || !Settings.Forest.Enabled.Value)
         {
             return;
         }
 
-        var now = Time.time;
-        foreach (var actor in GameTools.ActiveActors())
+        var rabbit = __instance.GetComponentInParent<VailActor>();
+        if (rabbit == null || rabbit.TypeId != VailActorTypeId.Rabbit || rabbit._skinningPickup != __instance.gameObject)
         {
-            if (actor.TypeId == VailActorTypeId.Rabbit && actor.IsDead() && !DeadRabbits.ContainsKey(actor.GetInstanceID()))
-            {
-                DeadRabbits[actor.GetInstanceID()] = (actor.transform.position, now);
-            }
+            return;
         }
 
-        var expired = new List<int>();
-        foreach (var (id, (position, diedAt)) in DeadRabbits)
+        var hide = Find(RabbitHideId)?.Data;
+        if (hide == null)
         {
-            if (now - diedAt > RabbitWatchSeconds)
-            {
-                expired.Add(id);
-                continue;
-            }
-
-            foreach (var hide in GameTools.PickupsNear(position, 3f, ItemTools.Identifiers.DeerHide))
-            {
-                var spawned = ItemUtils.SpawnItemPickup(ItemDatabaseManager.ItemById(RabbitHideId), hide.transform.position, hide.transform.rotation, Vector3.up, shouldDespawn: false);
-                if (spawned == null)
-                {
-                    continue;
-                }
-
-                hide.gameObject.SetActive(false);
-                if (!_rabbitLogged)
-                {
-                    _rabbitLogged = true;
-                    RLog.Msg($"[{ModMain.ModName}] A skinned rabbit dropped animal hide, swapped for a rabbit hide.");
-                }
-            }
+            RLog.Warning($"[{ModMain.ModName}] Rabbit skinned but Rabbit Hide is not registered.");
+            return;
         }
 
-        foreach (var id in expired)
+        var anchor = __instance.transform;
+        try
         {
-            DeadRabbits.Remove(id);
+            var pickup = ItemUtils.SpawnItemPickup(hide, anchor.position + Vector3.up * 0.15f, anchor.rotation, Vector3.up, shouldDespawn: false);
+            if (pickup == null)
+            {
+                RLog.Warning($"[{ModMain.ModName}] Could not spawn Rabbit Hide at {anchor.position}.");
+                return;
+            }
+
+            RLog.Msg($"[{ModMain.ModName}] Rabbit skinned: dropped one Rabbit Hide at {anchor.position}.");
+        }
+        catch (Exception exception)
+        {
+            RLog.Error($"[{ModMain.ModName}] Could not spawn Rabbit Hide: {exception}");
         }
     }
 
