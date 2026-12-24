@@ -9,7 +9,6 @@ using Sons.Physics;
 using Sons.Weapon;
 using Sons.Items.Core;
 using SonsSdk;
-using TheForest.Items.Utils;
 using TheForest.Utils;
 using UnityEngine;
 
@@ -151,7 +150,7 @@ internal sealed class WaterSplashModule : IModule
             var camera = LocalPlayer.MainCamTr;
             var start = camera.position + camera.forward * 0.9f - camera.up * 0.15f;
             var velocity = camera.forward * Settings.Splashes.ThrowSpeed.Value;
-            var spawned = ItemUtils.SpawnItemPickup(ItemDatabaseManager.ItemById(SmallRockId), start, Quaternion.LookRotation(camera.forward), velocity, shouldDespawn: false);
+            var spawned = GameTools.SpawnPickup(ItemDatabaseManager.ItemById(SmallRockId), start, Quaternion.LookRotation(camera.forward), velocity);
             var body = spawned == null ? null : spawned.GetComponentInChildren<Rigidbody>(true);
             if (body == null)
             {

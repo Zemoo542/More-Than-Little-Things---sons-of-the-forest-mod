@@ -164,7 +164,15 @@ public class HeliCrash : MonoBehaviour
 
     private void OnCollisionEnter(Collision collision)
     {
-        if (!_impacted && Time.time - _startTime > CollisionGraceSeconds)
+        if (!_impacted && (Time.time - _startTime >= CollisionGraceSeconds || (Layers.TerrainMask & (1 << collision.gameObject.layer)) != 0))
+        {
+            Impact();
+        }
+    }
+
+    private void OnCollisionStay(Collision collision)
+    {
+        if (!_impacted && Time.time - _startTime >= CollisionGraceSeconds)
         {
             Impact();
         }

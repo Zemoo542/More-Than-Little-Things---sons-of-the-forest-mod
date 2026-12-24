@@ -11,7 +11,7 @@ namespace MoreThanLittleThings.Modules.HeliShootdown;
 
 internal sealed class HeliShootdownModule : IModule
 {
-    private const float ScanInterval = 2f;
+    private const float ScanInterval = 0.5f;
 
     private float _nextScan;
 

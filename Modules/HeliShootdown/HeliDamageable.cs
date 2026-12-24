@@ -154,6 +154,38 @@ public class HeliDamageable : MonoBehaviour
         _fires.Clear();
         Downed = false;
         _box.enabled = true;
+        CheckFlight();
+    }
+
+    private void CheckFlight()
+    {
+        var body = _mover._chopperTransform;
+        var state = _mover._state;
+        if (_mover._velocity.sqrMagnitude > 1f || state == HelicopterMover.ChopperState.Landing)
+        {
+            return;
+        }
+
+        if (state == HelicopterMover.ChopperState.OnGround)
+        {
+            if (!_mover._bladesActive)
+            {
+                _mover.TurnOn();
+            }
+
+            _mover.TakeOff();
+            RLog.Msg($"[{ModMain.ModName}] Requested takeoff for the stationary helicopter.");
+        }
+        else if (!_mover._bladesActive)
+        {
+            _mover.TurnOn();
+            if (!_mover._hasTarget && state != HelicopterMover.ChopperState.TakeOff)
+            {
+                _mover.Circle(body.position + body.right * 60f, 60f, 45f);
+            }
+
+            RLog.Msg($"[{ModMain.ModName}] Restarted the inactive helicopter in state {_mover._state}.");
+        }
     }
 
     private void Update()
@@ -245,7 +277,7 @@ public class HeliDamageable : MonoBehaviour
 
         Downed = true;
         _box.enabled = false;
-        RLog.Msg($"[{ModMain.ModName}] Helicopter '{_mover._chopperTransform.name}' is going down.");
+        RLog.Msg($"[{ModMain.ModName}] Helicopter '{_mover._chopperTransform.name}' is going down from {_mover._state}, blades {_mover._bladesActive}, speed {_mover._velocity.magnitude:F1} m/s.");
         HeliCrash.Begin(_mover, _hull);
     }
 

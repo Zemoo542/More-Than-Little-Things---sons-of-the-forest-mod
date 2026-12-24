@@ -48,7 +48,7 @@ public class ModMain : SonsMod, IOnUpdateReceiver
         _modules.Add(new NatureSoundsModule());
         _modules.Add(new RifleCapacityModule());
         _modules.Add(new AnimalFearModule());
-        _modules.Add(new BoneDropModule());
+        _modules.Add(new CannibalDropsModule());
         _modules.Add(new RadioModule());
         _modules.Add(new FootprintModule());
         _modules.Add(new LodModule());

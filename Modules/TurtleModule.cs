@@ -5,7 +5,6 @@ using Sons.Ai.Vail;
 using Sons.Gameplay;
 using Sons.Items.Core;
 using SonsSdk;
-using TheForest.Items.Utils;
 using TheForest.Utils;
 using UnityEngine;
 using UnityEngine.Events;
@@ -116,7 +115,7 @@ internal sealed class TurtleModule : IModule
         var position = anchor.position + Vector3.up * 0.15f;
         if (giveShell)
         {
-            var pickup = ItemUtils.SpawnItemPickup(ItemDatabaseManager.ItemById(TurtleShellId), position, anchor.rotation, Vector3.up, shouldDespawn: false);
+            var pickup = GameTools.SpawnPickup(ItemDatabaseManager.ItemById(TurtleShellId), position, anchor.rotation, Vector3.up);
             if (pickup != null)
             {
                 DressShell(pickup, turtle);

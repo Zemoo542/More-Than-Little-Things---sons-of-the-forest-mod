@@ -3,10 +3,10 @@
     <TargetFramework>net6.0</TargetFramework>
     <AssemblyName>MoreThanLittleThings</AssemblyName>
     <RootNamespace>MoreThanLittleThings</RootNamespace>
-    <Version>1.0.0</Version>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
-    <InformationalVersion>1.0.0</InformationalVersion>
+    <Version>1.0.2</Version>
+    <AssemblyVersion>1.0.2.0</AssemblyVersion>
+    <FileVersion>1.0.2.0</FileVersion>
+    <InformationalVersion>1.0.2</InformationalVersion>
     <Authors>Zemo</Authors>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>

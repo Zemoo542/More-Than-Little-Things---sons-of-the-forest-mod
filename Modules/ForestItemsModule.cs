@@ -13,7 +13,6 @@ using Sons.Weapon;
 using SonsSdk;
 using SonsSdk.Networking;
 using TheForest.Items.Inventory;
-using TheForest.Items.Utils;
 using TheForest.Utils;
 using UnityEngine;
 using UnityEngine.Events;
@@ -855,9 +854,19 @@ internal sealed class ForestItemsModule : IModule
 
     internal static GameObject? AttachTo(Transform target, ForestItem item, bool held)
     {
+        Transform? surface = null;
+        if (!held && item.Id == TennisRacketId)
+        {
+            var pickup = target.GetComponentInParent<ForestPickupVisual>();
+            if (pickup != null && pickup.transform.parent != null && pickup.transform.parent.name.StartsWith("WorldGolfCart", StringComparison.Ordinal))
+            {
+                surface = pickup.transform;
+            }
+        }
+
         var model = held && item.HeldSized > 0f ? ForestAssets.AttachSized(target, item.Key, item.HeldSized, item.Turn)
             : !held && item.Sized > 0f ? ForestAssets.AttachSized(target, item.Key, item.Sized, item.Turn)
-            : ForestAssets.Attach(target, item.Key, item.Scale, item.Turn);
+            : ForestAssets.Attach(target, item.Key, item.Scale, item.Turn, surface);
         if (model != null && item.NoShadow)
         {
             foreach (var renderer in model.GetComponentsInChildren<Renderer>(true))
@@ -1522,7 +1531,7 @@ internal sealed class ForestItemsModule : IModule
         var anchor = __instance.transform;
         try
         {
-            var pickup = ItemUtils.SpawnItemPickup(hide, anchor.position + Vector3.up * 0.15f, anchor.rotation, Vector3.up, shouldDespawn: false);
+            var pickup = GameTools.SpawnPickup(hide, anchor.position + Vector3.up * 0.15f, anchor.rotation, Vector3.up);
             if (pickup == null)
             {
                 RLog.Warning($"[{ModMain.ModName}] Could not spawn Rabbit Hide at {anchor.position}.");

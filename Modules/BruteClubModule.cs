@@ -11,7 +11,6 @@ using Sons.Player;
 using SonsSdk;
 using SonsSdk.Networking;
 using TheForest.Items.Inventory;
-using TheForest.Items.Utils;
 using TheForest.Utils;
 using UnityEngine;
 using UnityEngine.Events;
@@ -43,24 +42,15 @@ internal sealed class BruteClubModule : IModule
     private const int CraftedClubId = 477;
     private const int ClubPrefabId = 7710703;
     private const string ModelName = "MoreThanLittleThings_BruteClubModel";
-    private const float ScanInterval = 1f;
-    private const float SettleSeconds = 1.5f;
-    private const float GiveUpSeconds = 10f;
-    private const float SearchRadius = 4f;
-
     private static readonly string[] ClubWords = { "club", "weapon", "mace", "cudgel" };
     private static readonly int HeldItemIdParam = Animator.StringToHash("RightHandHeldItemId");
     private static readonly int HeldItemIdFloatParam = Animator.StringToHash("RightHandHeldItemIdFloat");
-    private static readonly HashSet<int> Looted = new();
-    private static readonly Dictionary<int, (VailActor Actor, float DiedAt)> Dead = new();
     private static Transform? _store;
-    private static GameObject? _pickup;
     private static Mesh? _mesh;
     private static Material[]? _materials;
     private static bool _registered;
     private static bool _modelSearched;
     private static InventoryProps? _hookedProps;
-    private static float _nextScan;
 
     public string Name => "Brute Club";
 
@@ -97,8 +87,6 @@ internal sealed class BruteClubModule : IModule
 
     public void OnSceneChanged(bool inGame)
     {
-        Looted.Clear();
-        Dead.Clear();
     }
 
     public void Update()
@@ -108,49 +96,6 @@ internal sealed class BruteClubModule : IModule
         {
             animator.SetInteger(HeldItemIdParam, CraftedClubId);
             animator.SetFloat(HeldItemIdFloatParam, CraftedClubId);
-        }
-
-        if (!_registered || Time.time < _nextScan)
-        {
-            return;
-        }
-
-        var now = Time.time;
-        _nextScan = now + ScanInterval;
-        foreach (var actor in GameTools.ActiveActors())
-        {
-            var id = actor.GetInstanceID();
-            if (actor.TypeId != VailActorTypeId.HeavyMale)
-            {
-                continue;
-            }
-
-            if (!actor.IsDead())
-            {
-                Looted.Remove(id);
-                continue;
-            }
-
-            if (!Looted.Contains(id) && !Dead.ContainsKey(id))
-            {
-                Dead[id] = (actor, now);
-            }
-        }
-
-        var finished = new List<int>();
-        foreach (var (id, entry) in Dead)
-        {
-            var age = now - entry.DiedAt;
-            if (entry.Actor == null || age > GiveUpSeconds || (age >= SettleSeconds && TryLoot(entry.Actor)))
-            {
-                finished.Add(id);
-            }
-        }
-
-        foreach (var id in finished)
-        {
-            Dead.Remove(id);
-            Looted.Add(id);
         }
     }
 
@@ -221,7 +166,6 @@ internal sealed class BruteClubModule : IModule
             }
 
             item._pickupPrefab = pickup;
-            _pickup = pickup.gameObject;
             ItemTools.RegisterItem(item, true);
             _registered = true;
             RLog.Msg($"[{ModMain.ModName}] Registered the Brute Club as item {ClubId}.");
@@ -401,50 +345,10 @@ internal sealed class BruteClubModule : IModule
         model.AddComponent<MeshRenderer>().sharedMaterials = _materials;
     }
 
-    private static bool TryLoot(VailActor actor)
+    internal static bool IsClub(Mesh mesh)
     {
-        if (_pickup == null)
-        {
-            return true;
-        }
-
-        var bodies = new HashSet<int>();
-        foreach (var collider in Physics.OverlapSphere(actor.transform.position, SearchRadius, Physics.AllLayers, QueryTriggerInteraction.Ignore))
-        {
-            var body = collider.attachedRigidbody;
-            if (body == null || !bodies.Add(body.GetInstanceID()) || body.GetComponentInParent<PickUp>() != null || !IsClub(body))
-            {
-                continue;
-            }
-
-            var weapon = body.transform;
-            var spawned = ItemUtils.SpawnItemPickup(ItemDatabaseManager.ItemById(ClubId), weapon.position + Vector3.up * 0.1f, weapon.rotation, Vector3.up, shouldDespawn: false);
-            if (spawned == null)
-            {
-                RLog.Warning($"[{ModMain.ModName}] The game refused to spawn a brute club pickup.");
-                return true;
-            }
-
-            body.gameObject.SetActive(false);
-            RLog.Msg($"[{ModMain.ModName}] A dead {actor.TypeId} dropped '{body.name}', replaced with a lootable brute club.");
-            return true;
-        }
-
-        return false;
-    }
-
-    private static bool IsClub(Rigidbody body)
-    {
-        foreach (var filter in body.GetComponentsInChildren<MeshFilter>(true))
-        {
-            var mesh = filter.sharedMesh;
-            if (mesh != null && (mesh == _mesh || mesh.name.Contains("HeavyEnemyClub", StringComparison.OrdinalIgnoreCase)))
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return _registered && Settings.BruteClub.Enabled.Value &&
+            (mesh.name.Contains("HeavyEnemyClub", StringComparison.OrdinalIgnoreCase) || (FindModel() && mesh == _mesh));
     }
 
     private static Vector3 LongestAxis(Vector3 size) => size.x >= size.y && size.x >= size.z ? Vector3.right : size.y >= size.z ? Vector3.up : Vector3.forward;

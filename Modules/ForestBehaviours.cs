@@ -12,7 +12,6 @@ using Sons.Items.Core;
 using Sons.Weapon;
 using SonsSdk;
 using TheForest.Items.Inventory;
-using TheForest.Items.Utils;
 using TheForest.Utils;
 using TheForest.Utils.Settings;
 using UnityEngine;
@@ -33,8 +32,7 @@ internal static class ForestBehaviours
     private const float HeadBombWindow = 12f;
     private const float HeadBombRadius = 1.3f;
     private const float HeadBombDamage = 1.25f;
-    private const float RacketScanDelay = 5f;
-    private const float RacketScanInterval = 300f;
+    private const float RacketSearchRadius = 15f;
     private const float AxeScanInterval = 10f;
     private const float AxeSearchRadius = 80f;
     private const float FastThrowSpeed = 1.6f;
@@ -75,7 +73,6 @@ internal static class ForestBehaviours
     private static float _savedSnow;
     private static float _savedFrost;
     private static float _setFrost;
-    private static float _nextRacketScan;
     private static float _nextAxeScan;
     private static float _fastThrowUntil = -1f;
     private static float _savedAnimatorSpeed = 1f;
@@ -126,7 +123,6 @@ internal static class ForestBehaviours
         _litAt = -1f;
         _headBombAt = -100f;
         _tweaked = null;
-        _nextRacketScan = Time.time + RacketScanDelay;
         if (_bootsOn)
         {
             SetBoots(false);
@@ -374,11 +370,7 @@ internal static class ForestBehaviours
             KeepBoots();
         }
 
-        if (Time.time >= _nextRacketScan)
-        {
-            _nextRacketScan = Time.time + RacketScanInterval;
-            SpawnRackets();
-        }
+        SpawnRackets();
 
         if (Time.time >= _nextAxeScan)
         {
@@ -596,7 +588,7 @@ internal static class ForestBehaviours
                 }
 
                 var spot = pickup.transform;
-                var spawned = ItemUtils.SpawnItemPickup(ItemDatabaseManager.ItemById(landing.Into.Id), spot.position, spot.rotation, Vector3.zero, shouldDespawn: false);
+                var spawned = GameTools.SpawnPickup(ItemDatabaseManager.ItemById(landing.Into.Id), spot.position, spot.rotation, Vector3.zero);
                 if (spawned != null)
                 {
                     pickup.gameObject.SetActive(false);
@@ -786,32 +778,66 @@ internal static class ForestBehaviours
             return;
         }
 
-        var spawned = 0;
-        var carts = 0;
-        foreach (var body in Object.FindObjectsOfType<Rigidbody>())
+        var player = LocalPlayer.Transform.position;
+        foreach (var collider in Physics.OverlapSphere(player, RacketSearchRadius, Physics.AllLayers, QueryTriggerInteraction.Ignore))
         {
+            var body = collider.attachedRigidbody;
+            if (body == null)
+            {
+                continue;
+            }
+
             var cart = GolfCartName.IsMatch(body.name) ? body.transform : GolfCartName.IsMatch(body.transform.root.name) ? body.transform.root : null;
             if (cart == null || RacketCarts.Contains(cart.GetInstanceID()))
             {
                 continue;
             }
 
-            carts++;
-            RacketCarts.Add(cart.GetInstanceID());
-            var bounds = new Bounds(cart.position, Vector3.zero);
+            var bounds = new Bounds(Vector3.zero, Vector3.zero);
             foreach (var renderer in cart.GetComponentsInChildren<MeshRenderer>())
             {
-                bounds.Encapsulate(renderer.bounds);
+                var mesh = renderer.GetComponent<MeshFilter>()?.sharedMesh;
+                if (!renderer.enabled || mesh == null)
+                {
+                    continue;
+                }
+
+                var local = mesh.bounds;
+                for (var i = 0; i < 8; i++)
+                {
+                    var sign = new Vector3((i & 1) == 0 ? -1f : 1f, (i & 2) == 0 ? -1f : 1f, (i & 4) == 0 ? -1f : 1f);
+                    var corner = local.center + Vector3.Scale(local.extents, sign);
+                    bounds.Encapsulate(cart.InverseTransformPoint(renderer.transform.TransformPoint(corner)));
+                }
             }
 
-            var top = new Vector3(bounds.center.x, bounds.max.y + 0.15f, bounds.center.z);
-            if (ItemUtils.SpawnItemPickup(ItemDatabaseManager.ItemById(ForestItemsModule.TennisRacketId), top, Quaternion.Euler(0f, cart.eulerAngles.y, 90f), Vector3.zero, shouldDespawn: false) != null)
+            if (bounds.size.y < 1f)
             {
-                spawned++;
+                continue;
             }
-        }
 
-        RLog.Msg($"[{ModMain.ModName}] Tennis racket scan: {carts} new golf cart(s), {spawned} racket(s) placed on roofs.");
+            var side = Vector3.Dot(player - cart.position, cart.right) >= 0f ? 1f : -1f;
+            var top = cart.TransformPoint(new Vector3(bounds.center.x + side * 0.28f, bounds.max.y + 0.003f, bounds.center.z));
+            var racket = GameTools.SpawnPickup(ItemDatabaseManager.ItemById(ForestItemsModule.TennisRacketId), top,
+                Quaternion.LookRotation(cart.up, cart.forward), Vector3.zero, isDynamic: false);
+            if (racket == null)
+            {
+                continue;
+            }
+
+            var cartColliders = cart.GetComponentsInChildren<Collider>();
+            foreach (var own in racket.GetComponentsInChildren<Collider>())
+            {
+                foreach (var other in cartColliders)
+                {
+                    Physics.IgnoreCollision(own, other, true);
+                }
+            }
+
+            racket.transform.SetParent(cart, true);
+            RacketCarts.Add(cart.GetInstanceID());
+            RLog.Msg($"[{ModMain.ModName}] Placed a static Tennis Racket on '{cart.name}' at {top}, cart at {cart.position}.");
+        }
     }
 
     private static void FastThrow(int rightId)
@@ -921,7 +947,7 @@ internal static class ForestBehaviours
                 spot = ground.point + Vector3.up * 0.1f;
             }
 
-            if (ItemUtils.SpawnItemPickup(ItemDatabaseManager.ItemById(ForestItemsModule.ClimbingAxeId), spot, Quaternion.Euler(0f, gun.transform.eulerAngles.y, 90f), Vector3.zero, shouldDespawn: false) != null)
+            if (GameTools.SpawnPickup(ItemDatabaseManager.ItemById(ForestItemsModule.ClimbingAxeId), spot, Quaternion.Euler(0f, gun.transform.eulerAngles.y, 90f), Vector3.zero) != null)
             {
                 RLog.Msg($"[{ModMain.ModName}] Placed a Climbing Axe beside the rope gun at {spot}.");
             }

@@ -8,7 +8,6 @@ using Sons.Gameplay.TreeCutting;
 using Sons.Items.Core;
 using Sons.Weapon;
 using SonsSdk;
-using TheForest.Items.Utils;
 using UnityEngine;
 using Object = UnityEngine.Object;
 using Random = UnityEngine.Random;
@@ -255,7 +254,7 @@ internal static class CrashEffects
                 position = hit.point;
             }
 
-            ItemUtils.SpawnItemPickup(item, position + Vector3.up * 0.4f, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f), Vector3.zero, shouldDespawn: false, itemCount: amount);
+            GameTools.SpawnPickup(item, position + Vector3.up * 0.4f, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f), Vector3.zero, itemCount: amount);
         }
 
         RLog.Msg($"[{ModMain.ModName}] Spawned {count} loot pickup(s) at the crash site.");

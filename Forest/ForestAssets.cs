@@ -111,7 +111,7 @@ internal static class ForestAssets
         return visual;
     }
 
-    internal static GameObject? Attach(Transform loaded, string key, float scale, Vector3 turn)
+    internal static GameObject? Attach(Transform loaded, string key, float scale, Vector3 turn, Transform? surface = null)
     {
         Renderer? source = null;
         Mesh? sourceMesh = null;
@@ -157,9 +157,18 @@ internal static class ForestAssets
         var root = new GameObject(ModelName);
         root.layer = source.gameObject.layer;
         root.transform.SetParent(source.transform, false);
-        root.transform.localRotation = rotation;
         root.transform.localScale = Vector3.one * fit;
-        root.transform.localPosition = target.center - rotation * (model.center * fit);
+        if (surface != null)
+        {
+            root.transform.rotation = surface.rotation;
+            var contact = new Vector3(model.center.x, model.center.y, model.min.z);
+            root.transform.position += surface.position - root.transform.TransformPoint(contact);
+        }
+        else
+        {
+            root.transform.localRotation = rotation;
+            root.transform.localPosition = target.center - rotation * (model.center * fit);
+        }
         AddParts(root, visual);
         return root;
     }

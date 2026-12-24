@@ -8,8 +8,10 @@ using RedLoader;
 using Sons.Ai.Vail;
 using Sons.Ai.Vail.StimuliTypes;
 using Sons.Gameplay;
+using Sons.Items.Core;
 using Sons.Physics;
 using Sons.Weapon;
+using TheForest.Items.Utils;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -271,6 +273,12 @@ internal static class GameTools
         target._illumination2 = template._illumination2;
         target._overlapCheckRadius = template._overlapCheckRadius;
         target._reserveFlags = template._reserveFlags;
+    }
+
+    internal static GameObject? SpawnPickup(ItemData item, Vector3 position, Quaternion rotation, Vector3 mpVelocity, int itemCount = 1, bool isDynamic = true)
+    {
+        return ItemUtils.SpawnItemPickup(item, position, rotation, mpVelocity, isDynamic: isDynamic, shouldDespawn: false, itemCount: itemCount,
+            spVelocity: new Il2CppSystem.Nullable<Vector3>(), spAngularVelocity: new Il2CppSystem.Nullable<Vector3>());
     }
 
     internal static List<PickUp> PickupsNear(Vector3 center, float radius, int itemId)

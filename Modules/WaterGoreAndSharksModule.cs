@@ -415,7 +415,7 @@ internal sealed class WaterGoreAndSharksModule : IModule
         corpse.BaitSpawned = true;
         var meat = ItemDatabaseManager.ItemById(ItemTools.Identifiers.Meat);
         var position = new Vector3(corpse.Center.x, corpse.Surface - 0.05f, corpse.Center.z);
-        var spawned = ItemUtils.SpawnItemPickup(meat, position, Quaternion.identity, Vector3.zero, shouldDespawn: false);
+        var spawned = GameTools.SpawnPickup(meat, position, Quaternion.identity, Vector3.zero);
         if (spawned == null)
         {
             RLog.Warning($"[{ModMain.ModName}] Could not place shark bait on '{corpse.Actor.name}'.");
@@ -710,7 +710,7 @@ internal sealed class WaterGoreAndSharksModule : IModule
 
     private static void RespawnPistol()
     {
-        var spawned = ItemUtils.SpawnItemPickup(ItemDatabaseManager.ItemById(ItemTools.Identifiers.CompactPistol), _pistolSpot, Quaternion.Euler(0f, 0f, 90f), Vector3.zero, shouldDespawn: false);
+        var spawned = GameTools.SpawnPickup(ItemDatabaseManager.ItemById(ItemTools.Identifiers.CompactPistol), _pistolSpot, Quaternion.Euler(0f, 0f, 90f), Vector3.zero);
         var pickup = spawned == null ? null : spawned.gameObject.GetComponentInChildren<PickUp>(true);
         if (pickup == null || _raft == null)
         {

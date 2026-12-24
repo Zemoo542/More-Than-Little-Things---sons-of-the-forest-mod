@@ -10,7 +10,6 @@ using Sons.Ai.Vail;
 using Sons.Characters;
 using Sons.Gameplay;
 using Sons.Items.Core;
-using TheForest.Items.Utils;
 using Sons.Utilities;
 using Sons.Weapon;
 using SonsSdk;
@@ -271,7 +270,7 @@ internal sealed class SkinningModule : IModule
                     continue;
                 }
 
-                var spawned = ItemUtils.SpawnItemPickup(meat, point.position, point.rotation, Vector3.zero, shouldDespawn: false);
+                var spawned = GameTools.SpawnPickup(meat, point.position, point.rotation, Vector3.zero);
                 if (spawned == null)
                 {
                     continue;
@@ -458,7 +457,7 @@ internal sealed class SkinningModule : IModule
             return;
         }
 
-        var spawned = ItemUtils.SpawnItemPickup(ItemDatabaseManager.ItemById(headId), position, rotation, Vector3.up, shouldDespawn: false);
+        var spawned = GameTools.SpawnPickup(ItemDatabaseManager.ItemById(headId), position, rotation, Vector3.up);
         RLog.Msg(spawned != null
             ? $"[{ModMain.ModName}] Dropped a {HeadTrophyModule.TitleFor(headId)} at {position}."
             : $"[{ModMain.ModName}] The game refused to spawn head item {headId}.");

@@ -33,6 +33,17 @@ internal static class CrashSite
         var rotation = Quaternion.Euler(0f, yaw, 0f);
         var wreck = Object.Instantiate(wreckPrefab, ground, rotation);
         wreck.name = "HeliShootdownCrashSite";
+        Vector3? crateOffset = null;
+        foreach (var renderer in wreck.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            if (renderer.name == "StorageCrateBLid")
+            {
+                crateOffset = wreck.transform.InverseTransformPoint(renderer.bounds.center);
+                renderer.gameObject.SetActive(false);
+                break;
+            }
+        }
+
         var renderers = new List<string>();
         if (TryRenderedBounds(wreck, renderers, out bounds))
         {
@@ -58,6 +69,21 @@ internal static class CrashSite
         holder.SetActive(false);
         var pickups = Object.Instantiate(pickupsPrefab, wreck.transform.position, rotation, holder.transform);
         pickups.name = "HeliShootdownCrashPickups";
+        if (crateOffset.HasValue)
+        {
+            var spot = wreck.transform.TransformPoint(crateOffset.Value);
+            for (var i = 0; i < pickups.transform.childCount; i++)
+            {
+                var template = pickups.transform.GetChild(i);
+                if (template.name.Contains(".BasicStorageCrateItems.", StringComparison.Ordinal))
+                {
+                    var crate = Object.Instantiate(template.gameObject, spot, template.rotation, pickups.transform);
+                    crate.name = "HeliShootdownStorageCrate";
+                    break;
+                }
+            }
+        }
+
         var crashId = Guid.NewGuid().ToString("N").Substring(0, 8);
         var cases = pickups.GetComponentsInChildren<ContainerItemSpawner>(true);
         for (var i = 0; i < cases.Length; i++)
