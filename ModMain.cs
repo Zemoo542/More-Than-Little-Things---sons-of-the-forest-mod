@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
+using HarmonyLib;
+using SonsSdk.Networking;
 using Il2CppInterop.Runtime.Injection;
 using MoreThanLittleThings.Forest;
 using MoreThanLittleThings.Modules;
@@ -22,8 +25,18 @@ public class ModMain : SonsMod, IOnUpdateReceiver
 
     private readonly List<IModule> _modules = new();
     private readonly HashSet<IModule> _failed = new();
+    private readonly SessionSync _session = new();
+    private readonly HarmonyLib.Harmony _harmony = new("Zemo.MoreThanLittleThings");
+    private readonly List<(MethodBase Original, MethodInfo Patch, bool Prefix)> _suspended = new();
+    private bool _pendingStart;
     private bool _inGame;
     private bool _worldLoading;
+
+    [DebugCommand("fly")]
+    private void FlyCommand(string args)
+    {
+        RLog.Msg(SessionSync.Active ? FlyModule.Command(args) : "Fly unavailable while More Than Little Things is disabled.");
+    }
 
     protected override void OnInitializeMod()
     {
@@ -32,6 +45,7 @@ public class ModMain : SonsMod, IOnUpdateReceiver
         Settings.Create();
         ForestAssets.Initialize(Path.Combine(LoaderEnvironment.ModsDirectory, ModName));
 
+        _modules.Add(new FlyModule());
         _modules.Add(new CrashFixModule());
         _modules.Add(new HeliShootdownModule());
         _modules.Add(new WeaponMaintenanceModule());
@@ -66,7 +80,7 @@ public class ModMain : SonsMod, IOnUpdateReceiver
         _modules.Add(new TrophyMenuModule());
         _modules.Add(new ForestItemsModule());
 
-        var harmony = new HarmonyLib.Harmony("Zemo.MoreThanLittleThings");
+        var harmony = _harmony;
         try
         {
             GameTools.InstallShotRouter(harmony);
@@ -100,12 +114,21 @@ public class ModMain : SonsMod, IOnUpdateReceiver
 
     protected override void OnSdkInitialized()
     {
+        FlyModule.RegisterAutocomplete();
+        Packets.Register(_session);
         Settings.Splashes.SkipKey.Notify(WaterSplashModule.ToggleSkipMode);
         SettingsRegistry.CreateSettings(this, null, typeof(SettingsMenu));
     }
 
     protected override void OnGameStart()
     {
+        _session.Tick();
+        _pendingStart = !SessionSync.Active;
+        if (_pendingStart)
+        {
+            return;
+        }
+
         var folder = Path.Combine(LoaderEnvironment.ModsDirectory, ModName);
         foreach (var module in _modules)
         {
@@ -128,6 +151,15 @@ public class ModMain : SonsMod, IOnUpdateReceiver
         _failed.Clear();
         if (sonsScene == ESonsScene.Title)
         {
+            _session.Reset();
+            _pendingStart = false;
+            foreach (var (original, patch, prefix) in _suspended)
+            {
+                var method = new HarmonyMethod(patch);
+                _harmony.Patch(original, prefix ? method : null, prefix ? null : method);
+            }
+
+            _suspended.Clear();
             FireRegistry.Clear();
         }
 
@@ -137,13 +169,69 @@ public class ModMain : SonsMod, IOnUpdateReceiver
         }
     }
 
+    private void DisableSession()
+    {
+        foreach (var original in _harmony.GetPatchedMethods())
+        {
+            var patches = HarmonyLib.Harmony.GetPatchInfo(original);
+            foreach (var patch in patches.Prefixes)
+            {
+                if (patch.owner == _harmony.Id)
+                {
+                    _suspended.Add((original, patch.PatchMethod, true));
+                }
+            }
+
+            foreach (var patch in patches.Postfixes)
+            {
+                if (patch.owner == _harmony.Id)
+                {
+                    _suspended.Add((original, patch.PatchMethod, false));
+                }
+            }
+        }
+
+        _harmony.UnpatchSelf();
+        FireRegistry.Clear();
+        WornBoots.Clear();
+        ForestItemsModule.DisableInventory();
+        foreach (var module in _modules)
+        {
+            module.OnSceneChanged(false);
+        }
+
+        foreach (var hitbox in UnityEngine.Object.FindObjectsOfType<HeliDamageable>())
+        {
+            hitbox.gameObject.SetActive(false);
+        }
+    }
+
     public void OnUpdate()
     {
+        if (_worldLoading || BoltNetwork.isRunning)
+        {
+            _session.Tick();
+        }
+
+        if (!SessionSync.Active)
+        {
+            if (_session.Disabled && _suspended.Count == 0)
+            {
+                DisableSession();
+            }
+
+            return;
+        }
+
         if (_worldLoading)
         {
             HeadTrophyModule.TryRegister();
             BruteClubModule.TryRegister();
             ForestItemsModule.TryRegister();
+            if (_pendingStart && LocalPlayer.IsInWorld)
+            {
+                OnGameStart();
+            }
         }
 
         if (!_inGame || !LocalPlayer.IsInWorld)

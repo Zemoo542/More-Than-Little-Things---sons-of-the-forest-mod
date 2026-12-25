@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.3
+
+- Fixed low melee and thrown damage on upgraded and incendiary spears. They now deal 1.5× the damage of a crafted spear.
+- Fixed incendiary spear ignition and fire on impact. The Incendiary Spear and Upgraded Rock now use the game's standard lighting prompt.
+- Reorganized the inventory to reduce overlap. Spears are grouped together, the Brute Club sits beside the Crafted Club, and bags are grouped with their contents.
+- Rabbit Fur Boots can now be worn or removed with left-click. Their bonuses apply only while worn. Other players can see the boots in co-op, and wearing them leaves Tactical Soldier clothing slots alone.
+- Fixed rust tint hiding Solafite plating. Entering water now cleans the held weapon, and each swing removes 20 percentage points of rust by default.
+- Added `fly on` and `fly off` with autocomplete support for Improved Debug Console.
+- Added multiplayer version checks. If a player has a different version or fails to respond within 20 seconds, the mod logs the reason and disables itself for the session on builds that support the check.
+
 ## 1.0.2
 
 - Fixed an item spawning error on standalone RedLoader that could stop several features for the rest of the session, including rabbit hide drops, cannibal loot and shark bait.

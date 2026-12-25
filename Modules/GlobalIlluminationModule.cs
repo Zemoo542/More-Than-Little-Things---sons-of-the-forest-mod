@@ -71,6 +71,11 @@ internal sealed class GlobalIlluminationModule : IModule
 
     public void OnSceneChanged(bool inGame)
     {
+        if (_active)
+        {
+            Shutdown();
+        }
+
         SceneLights.Clear();
         ShadowOverrides.Clear();
         _active = false;

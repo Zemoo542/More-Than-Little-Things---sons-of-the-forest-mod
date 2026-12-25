@@ -136,8 +136,8 @@ internal static class Settings
             WaterWashPerSecond = Range(category, "WaterWashPerSecond", 0.35f, "Water Wash Speed", "Share of the blood washed off per second while the weapon is in water.", 0f, 2f);
             RainWashPerSecond = Range(category, "RainWashPerSecond", 0.02f, "Rain Wash Speed", "Share of the blood washed off per second while standing in the rain.", 0f, 1f);
             DropletThreshold = Range(category, "DropletThreshold", 0.15f, "Blood Cloud Threshold", "How bloody the weapon must be to leave a red cloud when it first goes into water.", 0f, 1f);
-            RustPerMinute = Range(category, "RustPerMinute", 0.08f, "Rust Per Minute", "Rust gained per minute in the rain (half as fast underwater). Rust is kept for the session only.", 0f, 1f);
-            RustWearPerSwing = Range(category, "RustWearPerSwing", 0.04f, "Rust Worn Off Per Swing", "Rust removed each time you swing the weapon.", 0f, 1f);
+            RustPerMinute = Range(category, "RustPerMinute", 0.08f, "Rust Per Minute", "Rust gained per minute in the rain. Entering water cleans the held weapon. Rust lasts for the session only.", 0f, 1f);
+            RustWearPerSwing = Range(category, "RustWearPerSwing", 0.2f, "Rust Worn Off Per Swing", "Rust removed each time you swing the weapon.", 0f, 1f);
             RustMax = Range(category, "RustMax", 0.7f, "Maximum Rust", "Highest rust level a weapon can reach.", 0f, 1f);
             RustTint = Range(category, "RustTint", 0.6f, "Rust Colour Strength", "How strongly rust tints the weapon's colour at maximum rust.", 0f, 1f);
             RustDamageMultiplier = Range(category, "RustDamageMultiplier", 0.95f, "Rusty Blade Damage", "Melee damage multiplier while the held weapon is rusted or tarnished.", 0.5f, 1f);

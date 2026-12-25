@@ -267,7 +267,7 @@ internal sealed class ForestItem
     internal Vector3 Turn;
     internal int MaxAmount;
     internal int Result;
-    internal bool Long;
+    internal bool IsSpear => Template == ItemTools.Identifiers.CraftedSpear;
     internal bool Throwable;
     internal int[] Holds = Array.Empty<int>();
     internal int Capacity;
@@ -337,14 +337,14 @@ internal sealed class ForestItemsModule : IModule
         },
         new()
         {
-            Throwable = true, Turn = new Vector3(180f, 0f, 0f), Long = true, Id = UpgradedSpearId, Title = "Upgraded Spear", Template = ItemTools.Identifiers.CraftedSpear, Object = "spearHeldUpgraded", Skip = new[] { "IncendiaryUpgrade" },
+            Throwable = true, Turn = new Vector3(180f, 0f, 0f), Id = UpgradedSpearId, Title = "Upgraded Spear", Template = ItemTools.Identifiers.CraftedSpear, Object = "spearHeldUpgraded", Skip = new[] { "IncendiaryUpgrade" },
             Description = "A crafted spear reinforced with bone and cloth. Stabs and flies harder than a crafted spear.",
             Recipe = new[] { (ItemTools.Identifiers.CraftedSpear, 1), (ItemTools.Identifiers.Cloth, 2), (ItemTools.Identifiers.Bone, 3) }, Animation = ItemTools.CraftAnimations.CraftedSpear,
             Damage = 1.5f
         },
         new()
         {
-            Throwable = true, Turn = new Vector3(180f, 0f, 0f), Long = true, Id = IncendiarySpearId, Title = "Incendiary Spear", Template = ItemTools.Identifiers.CraftedSpear, Object = "spearHeldUpgraded", Force = new[] { "IncendiaryUpgrade" },
+            Throwable = true, Turn = new Vector3(180f, 0f, 0f), Id = IncendiarySpearId, Title = "Incendiary Spear", Template = ItemTools.Identifiers.CraftedSpear, Object = "spearHeldUpgraded", Force = new[] { "IncendiaryUpgrade" },
             Description = "An upgraded spear with a booze bottle and a cloth wick tied to it.",
             Recipe = new[] { (UpgradedSpearId, 1), (ItemTools.Identifiers.Molotov, 1) },
             Alternates = new[] { new[] { (UpgradedSpearId, 1), (ItemTools.Identifiers.Cloth, 1), (ItemTools.Identifiers.VodkaBottle, 1) } }, Animation = ItemTools.CraftAnimations.CraftedSpear,
@@ -352,7 +352,7 @@ internal sealed class ForestItemsModule : IModule
         },
         new()
         {
-            Throwable = true, Turn = new Vector3(180f, 0f, 0f), Long = true, Id = EmptyIncendiarySpearId, Title = "Incendiary Spear (Empty)", Template = ItemTools.Identifiers.CraftedSpear, Object = "spearHeldUpgraded",
+            Throwable = true, Turn = new Vector3(180f, 0f, 0f), Id = EmptyIncendiarySpearId, Title = "Incendiary Spear (Empty)", Template = ItemTools.Identifiers.CraftedSpear, Object = "spearHeldUpgraded",
             Skip = new[] { "Bottle_Low", "Sticker", "Cloth_Low" }, Force = new[] { "IncendiaryUpgrade" },
             Description = "An incendiary spear whose bottle broke. Combine it with a molotov, or with cloth and a vodka bottle, to make it incendiary again.",
             Recipe = new[] { (EmptyIncendiarySpearId, 1), (ItemTools.Identifiers.Molotov, 1) }, Result = IncendiarySpearId,
@@ -367,7 +367,7 @@ internal sealed class ForestItemsModule : IModule
         },
         new()
         {
-            Long = true, OwnIcon = true, Id = TennisRacketId, Title = "Tennis Racket", Template = ItemTools.Identifiers.CraftedClub, Object = "TennisRacketHeld",
+            OwnIcon = true, Id = TennisRacketId, Title = "Tennis Racket", Template = ItemTools.Identifiers.CraftedClub, Object = "TennisRacketHeld",
             Description = "A tennis racket. Swings very fast and barely hurts anything.",
             Damage = 0.25f, Speed = 2.5f
         },
@@ -464,6 +464,7 @@ internal sealed class ForestItemsModule : IModule
         harmony.Patch(HarmonyLib.AccessTools.Method(typeof(PlayerInventory), nameof(PlayerInventory.HasRoomFor)), postfix: new HarmonyLib.HarmonyMethod(typeof(ForestItemsModule), nameof(HasRoomPostfix)));
         harmony.Patch(HarmonyLib.AccessTools.Method(typeof(PlayerInventory), nameof(PlayerInventory.GetAvailableSpaceForItem)), postfix: new HarmonyLib.HarmonyMethod(typeof(ForestItemsModule), nameof(SpacePostfix)));
         harmony.Patch(HarmonyLib.AccessTools.Method(typeof(GatherablePickup), nameof(GatherablePickup.OnGatheringCompleteCallback)), prefix: new HarmonyLib.HarmonyMethod(typeof(ForestItemsModule), nameof(RabbitSkinningPrefix)));
+        harmony.Patch(HarmonyLib.AccessTools.Method(typeof(InventoryLayoutItemGroup), nameof(InventoryLayoutItemGroup.OnInteractWithItem)), prefix: new HarmonyLib.HarmonyMethod(typeof(ForestItemsModule), nameof(BootsInteractPrefix)));
         GlobalEvents.OnGUI.Subscribe(DrawNotice);
         try
         {
@@ -487,8 +488,6 @@ internal sealed class ForestItemsModule : IModule
         {
             var props = LocalPlayer.Inventory.InventoryProps;
             var slots = new List<string>();
-            var taken = new List<Vector3>();
-            var placed = false;
             foreach (var item in Items)
             {
                 if (item.Data == null)
@@ -497,7 +496,7 @@ internal sealed class ForestItemsModule : IModule
                 }
 
                 AddPropDefinition(props, item);
-                if (!item.IsBag && AddInventoryGroup(item, taken, ref placed))
+                if (!item.IsBag && AddInventoryGroup(item))
                 {
                     slots.Add(item.Title);
                 }
@@ -520,6 +519,13 @@ internal sealed class ForestItemsModule : IModule
 
     public void OnSceneChanged(bool inGame)
     {
+        if (ModMain.AtTitle)
+        {
+            OriginalLayout.Clear();
+            AddedSlots.Clear();
+            _packedLayout = null;
+        }
+
         ForestBehaviours.OnSceneChanged();
         ForestClimbing.Reset();
         foreach (var id in new List<int>(OriginalTitles.Keys))
@@ -691,7 +697,8 @@ internal sealed class ForestItemsModule : IModule
             return false;
         }
 
-        var data = Object.Instantiate(ItemDatabaseManager.ItemById(item.Template));
+        var source = ItemDatabaseManager.ItemById(item.Template);
+        var data = Object.Instantiate(source);
         var name = item.Title.Replace(" ", "");
         data.name = name + "ItemData";
         data._id = item.Id;
@@ -702,6 +709,11 @@ internal sealed class ForestItemsModule : IModule
         data._uiData._titlePlural = item.Title.EndsWith("s") ? item.Title : item.Title + "s";
         data._uiData._translationKey = null;
         data._uiData._description = item.Description;
+        if (item.Id == FurBootsId)
+        {
+            data._uiData._leftClick = ItemUiData.LeftClickCommands.wear;
+        }
+
         if (item.OwnIcon)
         {
             var icon = ForestAssets.Icon(item.Key);
@@ -729,6 +741,11 @@ internal sealed class ForestItemsModule : IModule
             data._maxAmount = item.MaxAmount;
         }
 
+        if (item.IsSpear)
+        {
+            data.AmmoDamageMult = source.AmmoDamageMult * item.Damage;
+        }
+
         var melee = data.MeleeWeaponData;
         if (melee != null && (item.Damage != 1f || item.Speed != 1f || item.Block != 1f))
         {
@@ -739,31 +756,6 @@ internal sealed class ForestItemsModule : IModule
             melee.SwingSpeedTired *= item.Speed;
             melee.UISwingSpeed *= item.Speed;
             melee.BlockDamagePercent *= item.Block;
-        }
-
-        if (data._heldPrefab != null)
-        {
-            var held = Object.Instantiate(data._heldPrefab, _store);
-            held.name = name + "HeldPrefab";
-            foreach (var identifier in held.GetComponentsInChildren<HeldItemIdentifier>(true))
-            {
-                identifier._itemId = item.Id;
-            }
-
-            foreach (var weapon in held.GetComponentsInChildren<RangedWeapon>(true))
-            {
-                if (weapon._weaponItemId == item.Template)
-                {
-                    weapon._weaponItemId = item.Id;
-                }
-
-                if (weapon._ammo != null && weapon._ammo._type == item.Template)
-                {
-                    weapon._ammo._type = item.Id;
-                }
-            }
-
-            data._heldPrefab = held;
         }
 
         if (data._compatibleAmmo != null)
@@ -829,6 +821,44 @@ internal sealed class ForestItemsModule : IModule
             RLog.Msg($"[{ModMain.ModName}] The thrown {item.Title} uses a copy of '{projectile.name}' ({pickups} pickup(s), {(entity != null ? "networked" : "local")}, {(model != null ? "Forest model attached" : "model left to the item renderer")}).");
         }
 
+        if (data._heldPrefab != null)
+        {
+            var held = Object.Instantiate(data._heldPrefab, _store);
+            held.name = name + "HeldPrefab";
+            foreach (var identifier in held.GetComponentsInChildren<HeldItemIdentifier>(true))
+            {
+                identifier._itemId = item.Id;
+            }
+
+            if (item.IsSpear)
+            {
+                foreach (var hit in held.GetComponentsInChildren<weaponInfo>(true))
+                {
+                    hit._itemID = item.Id;
+                    hit._weaponDamage = data.MeleeWeaponData.Damage;
+                }
+            }
+
+            foreach (var weapon in held.GetComponentsInChildren<RangedWeapon>(true))
+            {
+                if (weapon._weaponItemId == item.Template)
+                {
+                    weapon._weaponItemId = item.Id;
+                }
+
+                if (weapon._ammo != null && weapon._ammo._type == item.Template)
+                {
+                    weapon._ammo._type = item.Id;
+                    if (item.IsSpear)
+                    {
+                        weapon._ammo.SetAmmoProperties(data._ammoProperties);
+                    }
+                }
+            }
+
+            data._heldPrefab = held;
+        }
+
         if (data._pickupPrefab != null)
         {
             var pickup = Object.Instantiate(data._pickupPrefab, _store);
@@ -864,9 +894,12 @@ internal sealed class ForestItemsModule : IModule
             }
         }
 
+        var turn = !held && item.Id == ClimbingAxeId && target.GetComponentInParent<InventoryLayoutItemGroup>() != null
+            ? new Vector3(0f, 90f, 0f)
+            : item.Turn;
         var model = held && item.HeldSized > 0f ? ForestAssets.AttachSized(target, item.Key, item.HeldSized, item.Turn)
             : !held && item.Sized > 0f ? ForestAssets.AttachSized(target, item.Key, item.Sized, item.Turn)
-            : ForestAssets.Attach(target, item.Key, item.Scale, item.Turn, surface);
+            : ForestAssets.Attach(target, item.Key, item.Scale, turn, surface);
         if (model != null && item.NoShadow)
         {
             foreach (var renderer in model.GetComponentsInChildren<Renderer>(true))
@@ -932,10 +965,27 @@ internal sealed class ForestItemsModule : IModule
 
     private static void OnHeldItemInitialized(GameObject held, InventoryProps.PropDefinition definition, ItemInstance itemInstance)
     {
+        if (!SessionSync.Active)
+        {
+            return;
+        }
+
         var item = itemInstance != null ? Find(itemInstance._itemID) : null;
         if (held != null && item != null)
         {
             Watch(held, item.Id, true);
+            if (item.IsSpear)
+            {
+                var data = item.Data!;
+                foreach (var hit in held.GetComponentsInChildren<weaponInfo>(true))
+                {
+                    hit._itemID = item.Id;
+                    hit._itemData = data;
+                    hit._meleeWeaponData = data.MeleeWeaponData;
+                    hit.SetItemInstance(itemInstance);
+                }
+            }
+
             foreach (var weapon in held.GetComponentsInChildren<RangedWeapon>(true))
             {
                 var before = $"weapon {weapon._weaponItemId}, ammo {(weapon._ammo != null ? weapon._ammo._type : -1)}";
@@ -943,6 +993,13 @@ internal sealed class ForestItemsModule : IModule
                 if (weapon._ammo != null && weapon._ammo._type == item.Template)
                 {
                     weapon._ammo._type = item.Id;
+                }
+
+                if (item.IsSpear && weapon._ammo != null)
+                {
+                    var data = item.Data!;
+                    weapon._ammo.SetAmmoProperties(data._ammoProperties);
+                    RLog.Msg($"[{ModMain.ModName}] {item.Title} stab {data.MeleeWeaponData.Damage}, throw {data._ammoProperties.ProjectileInfo.muzzleDamage} x {weapon.GetProjectileDamageMultiplier()}.");
                 }
 
                 RLog.Msg($"[{ModMain.ModName}] Held {item.Title} throw set up ({before} before).");
@@ -972,7 +1029,117 @@ internal sealed class ForestItemsModule : IModule
         }
     }
 
-    private static bool AddInventoryGroup(ForestItem item, List<Vector3> taken, ref bool placed)
+    private static Transform? _packedLayout;
+    private static readonly List<(Transform Slot, Vector3 Position, Vector3 Scale)> OriginalLayout = new();
+    private static readonly List<GameObject> AddedSlots = new();
+
+    internal static void DisableInventory()
+    {
+        foreach (var (slot, position, scale) in OriginalLayout)
+        {
+            if (slot != null)
+            {
+                slot.localPosition = position;
+                slot.localScale = scale;
+            }
+        }
+
+        foreach (var slot in AddedSlots)
+        {
+            if (slot != null)
+            {
+                slot.SetActive(false);
+            }
+        }
+
+        if (_registered && LocalPlayer.IsInWorld && GameState.CraftingSystem != null)
+        {
+            var recipes = GameState.CraftingSystem._recipeDatabase._recipes;
+            foreach (var item in Items)
+            {
+                foreach (var recipe in item.CraftingRecipes)
+                {
+                    if (recipe != null)
+                    {
+                        recipes.Remove(recipe);
+                    }
+                }
+            }
+        }
+    }
+
+    internal static void PositionOnMat(Transform slot, int id)
+    {
+        AddedSlots.Add(slot.gameObject);
+        if (id == HeadBombId)
+        {
+            slot.localPosition += new Vector3(0.098f, 0f, 0.098f);
+            return;
+        }
+
+        var layout = slot.parent;
+        if (_packedLayout != layout)
+        {
+            foreach (var group in layout.GetComponentsInChildren<InventoryLayoutItemGroup>(true))
+            {
+                var tool = group.transform;
+                if (tool.parent != layout || tool == slot)
+                {
+                    continue;
+                }
+
+                var (toolX, toolZ, toolScale) = group.name switch
+                {
+                    "CraftedSpearLayoutGroup" => (0.985f, 1.61f, 0.59f),
+                    "TorchLayoutGroup" => (1.355f, 1.53f, 0.75f),
+                    "CraftedAxeLayoutGroup" => (1.395f, 1.74f, 0.74f),
+                    "CraftedClubLayoutGroup" => (1.45f, 1.54f, 0.72f),
+                    "FireAxeLayoutGroup" => (1.625f, 1.64f, 0.73f),
+                    "ModernAxeLayoutGroup" => (1.687f, 1.48f, 0.73f),
+                    "PickaxeLayoutGroup" => (1.766f, 1.44f, 0.71f),
+                    "GolfPutterLayoutGroup" => (1.85f, 1.61f, 0.71f),
+                    "KatanaLayoutGroup" => (1.905f, 1.42f, 0.72f),
+                    "ShovelLayoutGroup" => (1.97f, 1.75f, 0.72f),
+                    _ => (0f, 0f, 0f)
+                };
+                if (toolScale > 0f)
+                {
+                    OriginalLayout.Add((tool, tool.localPosition, tool.localScale));
+                    tool.localPosition = new Vector3(toolX, 0.025f, toolZ);
+                    tool.localScale = Vector3.one * toolScale;
+                }
+            }
+
+            _packedLayout = layout;
+        }
+
+        var (x, z, scale) = id switch
+        {
+            UpgradedSpearId => (1.075f, 1.61f, 0.59f),
+            IncendiarySpearId => (1.17f, 1.61f, 0.59f),
+            EmptyIncendiarySpearId => (1.27f, 1.61f, 0.59f),
+            TennisRacketId => (1.36f, 1.035f, 0.52f),
+            BruteClubModule.ClubId => (1.54f, 1.54f, 0.70f),
+            ClimbingAxeId => (1.57f, 1.095f, 0.73f),
+            UpgradedRockId => (1.72f, 1.15f, 0.46f),
+            RabbitHideId => (1.89f, 1.15f, 0.67f),
+            FurBootsId => (1.09f, 1.04f, 1.05f),
+            HeadTrophyModule.FrogHeadId => (1.625f, 0.985f, 1f),
+            HeadTrophyModule.TurtleHeadId => (1.735f, 0.985f, 1f),
+            HeadTrophyModule.SharkHeadId => (1.88f, 0.99f, 0.43f),
+            _ => throw new ArgumentOutOfRangeException(nameof(id))
+        };
+        if (id == TennisRacketId)
+        {
+            slot.localRotation = Quaternion.Euler(0f, -90f, 0f);
+        }
+
+        slot.localPosition = new Vector3(x, z < 1.1f ? 0.06f : 0.025f, z);
+        slot.localScale = Vector3.one * scale;
+        RLog.Msg($"[{ModMain.ModName}] Inventory {slot.name} at {slot.localPosition} with scale {scale}.");
+    }
+
+    private static bool AddInventoryGroup(ForestItem item)
     {
         if (ItemTools.GetInventoryLayoutItemGroup(item.Id) != null)
         {
@@ -991,21 +1158,7 @@ internal sealed class ForestItemsModule : IModule
         var copy = Object.Instantiate(template.gameObject, template.transform.parent);
         template.gameObject.SetActive(wasActive);
         copy.name = item.Title.Replace(" ", "") + "LayoutGroup";
-        if (!placed)
-        {
-            placed = true;
-            foreach (var other in template.transform.root.GetComponentsInChildren<InventoryLayoutItemGroup>(true))
-            {
-                if (other.gameObject != copy)
-                {
-                    taken.Add(other.transform.position);
-                }
-            }
-        }
-
-        copy.transform.position = FreeSpot(copy.transform.parent, template.transform.position, item.Long ? 0.24f : 0.13f, taken);
-        taken.Add(copy.transform.position);
-        RLog.Msg($"[{ModMain.ModName}] Placed the {item.Title} in a free inventory spot at {copy.transform.localPosition} (template at {template.transform.localPosition}).");
+        PositionOnMat(copy.transform, item.Id);
 
         var group = copy.GetComponent<InventoryLayoutItemGroup>();
         group._itemId = item.Id;
@@ -1014,37 +1167,6 @@ internal sealed class ForestItemsModule : IModule
         Watch(copy, item.Id);
         copy.SetActive(true);
         return true;
-    }
-
-    private static Vector3 FreeSpot(Transform frame, Vector3 near, float clearance, List<Vector3> taken)
-    {
-        var points = taken.ConvertAll(point => frame.InverseTransformPoint(point));
-        var home = frame.InverseTransformPoint(near);
-        var min = home;
-        var max = home;
-        foreach (var point in points)
-        {
-            min = Vector3.Min(min, point);
-            max = Vector3.Max(max, point);
-        }
-
-        var best = home;
-        var bestDistance = float.MaxValue;
-        for (var x = min.x; x <= max.x; x += 0.04f)
-        {
-            for (var z = min.z; z <= max.z; z += 0.04f)
-            {
-                var spot = new Vector3(x, home.y, z);
-                var distance = (new Vector2(x, z) - new Vector2(home.x, home.z)).sqrMagnitude;
-                if (distance < bestDistance && points.TrueForAll(point => (new Vector2(point.x, point.z) - new Vector2(x, z)).magnitude >= clearance))
-                {
-                    best = spot;
-                    bestDistance = distance;
-                }
-            }
-        }
-
-        return frame.TransformPoint(best);
     }
 
     private static string SetupCrafting()
@@ -1235,8 +1357,37 @@ internal sealed class ForestItemsModule : IModule
         }
     }
 
+    private static bool BootsInteractPrefix(InventoryLayoutItemGroup __instance, UnityEngine.InputSystem.InputAction.CallbackContext context)
+    {
+        if (__instance._itemId != FurBootsId)
+        {
+            return true;
+        }
+
+        if (context.performed && SessionSync.Active && Settings.Forest.Enabled.Value && HudGui._instance?.GetHoveredItemInstance()?._itemID == FurBootsId)
+        {
+            ForestBehaviours.ToggleBoots();
+            ShowBootsAction(HudGui._instance);
+        }
+
+        return false;
+    }
+
+    private static void ShowBootsAction(HudGui hud)
+    {
+        var view = hud._inventoryItemInfoView;
+        view._leftClickIcon.SetActive(true);
+        view._leftClickText.text = ForestBehaviours.BootsOn ? "Take off" : "Wear";
+    }
+
     private static void ItemInfoPostfix(HudGui __instance, ItemInstance itemInstance)
     {
+        if (itemInstance?._itemID == FurBootsId && __instance._inventoryItemInfoView != null)
+        {
+            ShowBootsAction(__instance);
+            return;
+        }
+
         var title = __instance._inventoryItemInfoView?._title;
         if (itemInstance == null || title == null || !OriginalTitles.ContainsKey(itemInstance._itemID))
         {

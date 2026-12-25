@@ -229,10 +229,15 @@ internal static class ForestAssets
         return root;
     }
 
-    private static void AddParts(GameObject root, ForestVisual visual)
+    private static void AddParts(GameObject root, ForestVisual visual, Mesh? only = null)
     {
         foreach (var (mesh, materials) in visual.Parts)
         {
+            if (only != null && mesh != only)
+            {
+                continue;
+            }
+
             var part = new GameObject(mesh.name);
             part.layer = root.layer;
             part.transform.SetParent(root.transform, false);
@@ -250,6 +255,25 @@ internal static class ForestAssets
                 renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
         }
+    }
+
+    internal static GameObject WearBoot(Transform foot, string key, ForestVisual visual, bool left, int layer)
+    {
+        var name = left ? "RabbitFurBoot_Left_OFFSET" : "Inv_RabbitFurBoots_OFFSET";
+        var index = visual.Parts.FindIndex(part => part.Mesh.name == name);
+        var mesh = visual.Parts[index].Mesh;
+        var matrix = Models[key].Parts[index].Matrix;
+        var forward = new Vector3(matrix[2], matrix[6], matrix[10]);
+        var up = new Vector3(matrix[1], matrix[5], matrix[9]);
+        var rotation = left ? Quaternion.identity : Quaternion.Euler(180f, 0f, 0f);
+        var boot = new GameObject("MTLT_RabbitBoot") { layer = layer };
+        var tr = boot.transform;
+        tr.SetParent(foot, false);
+        tr.localRotation = rotation * Quaternion.Inverse(Quaternion.LookRotation(forward, up));
+        tr.localScale = Vector3.one * 0.9f;
+        tr.localPosition = rotation * new Vector3(0f, 0.105f, 0.18f) - tr.localRotation * (mesh.bounds.center * 0.9f);
+        AddParts(boot, visual, mesh);
+        return boot;
     }
 
     private static ForestVisual Build(ForestModel model, Material baseMaterial)

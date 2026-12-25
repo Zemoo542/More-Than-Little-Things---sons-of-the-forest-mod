@@ -124,6 +124,11 @@ internal sealed class WaterSplashModule : IModule
 
     internal static void ToggleSkipMode()
     {
+        if (!SessionSync.Active)
+        {
+            return;
+        }
+
         if (!Settings.Splashes.Enabled.Value || !Settings.Splashes.SkippingStones.Value || !LocalPlayer.IsInWorld || !LocalPlayer.Inventory.IsRightHandHolding(SmallRockId))
         {
             return;

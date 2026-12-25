@@ -191,6 +191,11 @@ internal sealed class BruteClubModule : IModule
 
     private static void OnHeldItemInitialized(GameObject held, InventoryProps.PropDefinition definition, ItemInstance itemInstance)
     {
+        if (!SessionSync.Active)
+        {
+            return;
+        }
+
         if (held != null && itemInstance != null && itemInstance._itemID == ClubId)
         {
             Watch(held);
@@ -241,7 +246,7 @@ internal sealed class BruteClubModule : IModule
         var copy = Object.Instantiate(template.gameObject, template.transform.parent);
         template.gameObject.SetActive(wasActive);
         copy.name = "BruteClubLayoutGroup";
-        copy.transform.localPosition = template.transform.localPosition + new Vector3(0f, 0f, -0.12f);
+        ForestItemsModule.PositionOnMat(copy.transform, ClubId);
         var group = copy.GetComponent<InventoryLayoutItemGroup>();
         group._itemId = ClubId;
         group._startDisabled = false;

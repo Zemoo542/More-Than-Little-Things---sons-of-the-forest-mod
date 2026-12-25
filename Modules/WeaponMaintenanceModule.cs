@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using HarmonyLib;
 using RedLoader;
+using Sons.Inventory;
 using Sons.Items;
 using Sons.Weapon;
 using TheForest.Utils;
@@ -19,6 +20,8 @@ internal sealed class WeaponMaintenanceModule : IModule
     private static int _heldItemId;
     private static GameObject? _heldObject;
     private static BloodOnItem? _blood;
+    private static ItemPlatingItemInstanceModule? _plating;
+    private static readonly List<(MeshRenderer Renderer, int Index)> TintedSlots = new();
     private static float _appliedRust = -1f;
     private static bool _wasInWater;
     private static bool _loggedBlood;
@@ -100,10 +103,14 @@ internal sealed class WeaponMaintenanceModule : IModule
 
         _wasInWater = inWater;
         var bloody = _blood != null && _blood._channelWeights.maxColorComponent > 0.05f;
-        if (inRain || inWater || bloody)
+        if (inWater)
+        {
+            Rust.Remove(_heldItemId);
+        }
+        else if (inRain || bloody)
         {
             var rust = Rust.TryGetValue(_heldItemId, out var current) ? current : 0f;
-            var rate = Settings.Weapons.RustPerMinute.Value / 60f * (inWater ? 0.5f : 1f) * (bloody && !inRain && !inWater ? Settings.Weapons.BloodTarnishRate.Value : 1f);
+            var rate = Settings.Weapons.RustPerMinute.Value / 60f * (inRain ? 1f : Settings.Weapons.BloodTarnishRate.Value);
             Rust[_heldItemId] = Mathf.Min(rust + rate * deltaTime, Settings.Weapons.RustMax.Value);
         }
 
@@ -135,24 +142,39 @@ internal sealed class WeaponMaintenanceModule : IModule
         _heldObject = itemObject;
         _heldItemId = item!._itemID;
         _blood = itemObject.GetComponentInChildren<BloodOnItem>(true);
-        _wasInWater = LocalPlayer.InWater;
-        _appliedRust = -1f;
-    }
-
-    private static void ReleaseHeld()
-    {
-        if (_heldObject != null && _heldObject)
+        if (item._modules != null)
         {
-            var empty = new MaterialPropertyBlock();
-            foreach (var renderer in _heldObject.GetComponentsInChildren<MeshRenderer>(true))
+            foreach (var module in item._modules)
             {
-                for (var i = 0; i < renderer.sharedMaterials.Length; i++)
+                _plating = module.TryCast<ItemPlatingItemInstanceModule>();
+                if (_plating != null)
                 {
-                    renderer.SetPropertyBlock(empty, i);
+                    break;
                 }
             }
         }
 
+        _wasInWater = LocalPlayer.InWater;
+        _appliedRust = -1f;
+    }
+
+    private static void ClearRustTint()
+    {
+        foreach (var (renderer, index) in TintedSlots)
+        {
+            if (renderer != null && index < renderer.sharedMaterials.Length)
+            {
+                renderer.SetPropertyBlock(null, index);
+            }
+        }
+
+        TintedSlots.Clear();
+    }
+
+    private static void ReleaseHeld()
+    {
+        ClearRustTint();
+        _plating = null;
         _heldObject = null;
         _blood = null;
         _heldItemId = 0;
@@ -199,6 +221,18 @@ internal sealed class WeaponMaintenanceModule : IModule
     private static void ApplyRustVisual()
     {
         var rust = Rust.TryGetValue(_heldItemId, out var current) ? current : 0f;
+        var strength = rust * Settings.Weapons.RustTint.Value;
+        if (strength <= 0f || _plating?.IsPlated == true)
+        {
+            if (TintedSlots.Count > 0)
+            {
+                ClearRustTint();
+            }
+
+            _appliedRust = 0f;
+            return;
+        }
+
         if (Mathf.Abs(rust - _appliedRust) < 0.01f)
         {
             return;
@@ -206,7 +240,6 @@ internal sealed class WeaponMaintenanceModule : IModule
 
         _appliedRust = rust;
         _block ??= new MaterialPropertyBlock();
-        var strength = rust * Settings.Weapons.RustTint.Value;
         foreach (var renderer in _heldObject!.GetComponentsInChildren<MeshRenderer>(true))
         {
             var materials = renderer.sharedMaterials;
@@ -218,15 +251,23 @@ internal sealed class WeaponMaintenanceModule : IModule
                     continue;
                 }
 
-                var baseColor = material.GetColor(BaseColorProperty);
-                _block.Clear();
-                if (strength > 0f)
+                if (!TintedSlots.Contains((renderer, i)))
                 {
-                    _block.SetColor(BaseColorProperty, Color.Lerp(baseColor, RustColor * baseColor.maxColorComponent, strength));
-                    if (material.HasProperty(SmoothnessProperty))
+                    renderer.GetPropertyBlock(_block, i);
+                    if (!_block.isEmpty)
                     {
-                        _block.SetFloat(SmoothnessProperty, material.GetFloat(SmoothnessProperty) * (1f - rust));
+                        continue;
                     }
+
+                    TintedSlots.Add((renderer, i));
+                }
+
+                renderer.GetPropertyBlock(_block);
+                var baseColor = material.GetColor(BaseColorProperty);
+                _block.SetColor(BaseColorProperty, Color.Lerp(baseColor, RustColor * baseColor.maxColorComponent, strength));
+                if (material.HasProperty(SmoothnessProperty))
+                {
+                    _block.SetFloat(SmoothnessProperty, material.GetFloat(SmoothnessProperty) * (1f - rust));
                 }
 
                 renderer.SetPropertyBlock(_block, i);

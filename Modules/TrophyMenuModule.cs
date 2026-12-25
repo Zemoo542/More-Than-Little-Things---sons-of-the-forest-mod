@@ -292,6 +292,11 @@ internal sealed class TrophyMenuModule : IModule
 
     private static void Draw()
     {
+        if (!SessionSync.Active)
+        {
+            return;
+        }
+
         if (!Settings.TrophyMenu.Enabled.Value)
         {
             return;

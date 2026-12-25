@@ -16,7 +16,7 @@ using TheForest.Utils;
 using TheForest.Utils.Settings;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using MeleeWeapon = Sons.Gameplay.MeleeWeapon;
+using GameInput = Sons.Input.InputSystem;
 using Object = UnityEngine.Object;
 
 namespace MoreThanLittleThings.Modules;
@@ -47,7 +47,6 @@ internal static class ForestBehaviours
         internal Transform? Body;
         internal Vector3 LastBodyPosition;
         internal float Moved;
-        internal bool Ignited;
         internal readonly HashSet<int> Before = new();
     }
 
@@ -63,6 +62,8 @@ internal static class ForestBehaviours
     private static bool _lit;
     private static GameObject? _flame;
     private static float _litAt = -1f;
+    private static float _equipLighterUntil = -1f;
+    private static bool _ignitePrompt;
     private static float _nextIgnite;
     private static float _headBombAt = -100f;
     private static float _savedRadius;
@@ -96,12 +97,10 @@ internal static class ForestBehaviours
 
     internal static void Install(HarmonyLib.Harmony harmony)
     {
-        harmony.Patch(AccessTools.Method(typeof(PlasmaLighterController), "OnLightHeldItem"),
-            postfix: new HarmonyMethod(typeof(ForestBehaviours), nameof(LightPostfix)));
-        harmony.Patch(AccessTools.Method(typeof(MeleeWeapon), nameof(MeleeWeapon.OnDamageSuccess)),
-            postfix: new HarmonyMethod(typeof(ForestBehaviours), nameof(MeleeHitPostfix)));
-        harmony.Patch(AccessTools.Method(typeof(MeleeWeapon), "DoImpact"),
+        harmony.Patch(AccessTools.Method(typeof(weaponInfo), "DoImpact"),
             postfix: new HarmonyMethod(typeof(ForestBehaviours), nameof(MeleeImpactPostfix)));
+        harmony.Patch(AccessTools.Method(typeof(Ballistics.Bullet), nameof(Ballistics.Bullet.SurfaceImpact)),
+            prefix: new HarmonyMethod(typeof(ForestBehaviours), nameof(SpearImpactPrefix)));
         harmony.Patch(AccessTools.Method(typeof(GrenadeWeaponController), "OnItemLeavesHandCallback"),
             prefix: new HarmonyMethod(typeof(ForestBehaviours), nameof(LeavesHandPrefix)),
             postfix: new HarmonyMethod(typeof(ForestBehaviours), nameof(LeavesHandPostfix)));
@@ -118,27 +117,25 @@ internal static class ForestBehaviours
         AxeGuns.Clear();
         EndFastThrow("scene changed");
         _lastRightId = 0;
-        _lit = false;
-        _flame = null;
-        _litAt = -1f;
+        ClearFlame();
+        if (_ignitePrompt && Sons.Gui.UiManager._instance != null)
+        {
+            Sons.Gui.UiManager.SetActive("item.ignite", false);
+        }
+
+        _ignitePrompt = false;
+        _nextIgnite = 0f;
         _headBombAt = -100f;
         _tweaked = null;
-        if (_bootsOn)
-        {
-            SetBoots(false);
-        }
+        RemoveBoots();
+        WornBoots.Clear();
     }
 
     internal static void Update(int rightId)
     {
         FastThrow(rightId);
         TrackHand(rightId);
-        if (_litAt > 0f && Time.time >= _litAt)
-        {
-            _litAt = -1f;
-            Light(rightId);
-        }
-
+        UpdateIgnition(rightId);
         WatchLandings();
         DressThrown();
         ScanThrown();
@@ -358,14 +355,33 @@ internal static class ForestBehaviours
         }
     }
 
+    internal static bool BootsOn => _bootsOn;
+
+    internal static void RemoveBoots()
+    {
+        if (_bootsOn)
+        {
+            SetBoots(false);
+            SessionSync.Refresh();
+        }
+    }
+
+    internal static void ToggleBoots()
+    {
+        if (LocalPlayer.Inventory.AmountOf(ForestItemsModule.FurBootsId) > 0)
+        {
+            SetBoots(!_bootsOn);
+            SessionSync.Refresh();
+        }
+    }
+
     internal static void Slow()
     {
-        var owned = LocalPlayer.Inventory.AmountOf(ForestItemsModule.FurBootsId) > 0;
-        if (owned != _bootsOn)
+        if (_bootsOn && LocalPlayer.Inventory.AmountOf(ForestItemsModule.FurBootsId) == 0)
         {
-            SetBoots(owned);
+            RemoveBoots();
         }
-        else if (owned)
+        else if (_bootsOn)
         {
             KeepBoots();
         }
@@ -391,14 +407,10 @@ internal static class ForestBehaviours
                 _thrownAt = Time.time;
             }
 
-            if (left != null && left.Throwable && LocalPlayer.Inventory.AmountOf(left.Id) < _lastAmount)
+            if (left != null && left.Throwable && LocalPlayer.Inventory.AmountOf(left.Id) < _lastAmount &&
+                !Landings.Exists(entry => entry.Item == left && Time.time - entry.Since < 3f))
             {
-                if (!Landings.Exists(entry => entry.Item == left && Time.time - entry.Since < 3f))
-                {
-                    StartLanding(left, _lit && left.Id == ForestItemsModule.IncendiarySpearId);
-                }
-
-                _lit = false;
+                StartLanding(left, _lit && left.Id == ForestItemsModule.IncendiarySpearId);
             }
 
             if (left != null && left.Id == ForestItemsModule.HeadBombId && LocalPlayer.Inventory.AmountOf(left.Id) < _lastAmount)
@@ -408,22 +420,89 @@ internal static class ForestBehaviours
                 RLog.Msg($"[{ModMain.ModName}] Head bomb thrown.");
             }
 
-            _lit = false;
-            _litAt = -1f;
-            _flame = null;
+            ClearFlame();
         }
 
         _lastRightId = rightId;
         _lastAmount = amount;
     }
 
-    private static void LightPostfix()
+    private static void ClearFlame()
     {
-        var right = LocalPlayer.Inventory.RightHandItem;
-        var id = right != null ? right._itemID : 0;
-        if ((id == ForestItemsModule.IncendiarySpearId || id == ForestItemsModule.UpgradedRockId) && !_lit && _litAt < 0f)
+        if (_flame != null)
         {
-            _litAt = Time.time + 1f;
+            Object.Destroy(_flame);
+            _flame = null;
+        }
+
+        _lit = false;
+        _litAt = -1f;
+        _equipLighterUntil = -1f;
+    }
+
+    private static void UpdateIgnition(int id)
+    {
+        var inventory = LocalPlayer.Inventory;
+        var lightable = id == ForestItemsModule.IncendiarySpearId || id == ForestItemsModule.UpgradedRockId;
+        var ready = lightable && !_lit && inventory.CurrentView == PlayerInventory.PlayerViews.World;
+        var show = ready && _litAt < 0f && _equipLighterUntil < 0f;
+        if (show != _ignitePrompt)
+        {
+            Sons.Gui.UiManager.SetActive("item.ignite", show);
+            _ignitePrompt = show;
+        }
+
+        if (!ready)
+        {
+            _litAt = -1f;
+            _equipLighterUntil = -1f;
+            return;
+        }
+
+        var lighterId = PlayerInventory.GetPrimaryLighterId();
+        if (show)
+        {
+            var ignite = GameInput.GetInputActionFromName(GameInput.Actions.IgniteObject);
+            if (ignite == null || !ignite.WasPerformedThisFrame())
+            {
+                return;
+            }
+
+            if (!inventory.IsLeftHandHolding(lighterId) && !inventory.TryEquip(lighterId, false))
+            {
+                return;
+            }
+
+            _equipLighterUntil = Time.time + 4f;
+        }
+
+        if (_equipLighterUntil >= 0f)
+        {
+            if (Time.time > _equipLighterUntil)
+            {
+                _equipLighterUntil = -1f;
+                RLog.Warning($"[{ModMain.ModName}] Lighter did not become ready for item {id}.");
+                return;
+            }
+
+            var lighter = inventory.LeftHandItem?.ItemObject?.GetComponentInChildren<PlasmaLighterController>();
+            if (lighter == null || !lighter.IsItemIdle())
+            {
+                return;
+            }
+
+            _equipLighterUntil = -1f;
+            lighter.LightHeldItem();
+            _litAt = Time.time + lighter._durationToHoldFlameToItem;
+        }
+
+        if (_litAt >= 0f && Time.time >= _litAt)
+        {
+            _litAt = -1f;
+            if (inventory.IsLeftHandHolding(lighterId))
+            {
+                Light(id);
+            }
         }
     }
 
@@ -472,25 +551,52 @@ internal static class ForestBehaviours
         RLog.Msg($"[{ModMain.ModName}] Lit the held item {rightId} ({_flameParts.Count} flame part(s)) on '{anchor.name}' at {center}, item scale {right.ItemObject.transform.lossyScale.x:F3}.");
     }
 
-    private static void MeleeHitPostfix(MeleeWeapon __instance) => MeleeIgnite(__instance, "melee hit");
-
-    private static void MeleeImpactPostfix(MeleeWeapon __instance) => MeleeIgnite(__instance, "melee impact");
-
-    private static void MeleeIgnite(MeleeWeapon weapon, string reason)
+    private static void MeleeImpactPostfix(weaponInfo __instance, Collider other)
     {
-        if (!_lit || Time.time < _nextIgnite || weapon == null)
+        if (__instance._isSpear && !__instance.remotePlayer && __instance._cachedMeleeImpactData != null)
+        {
+            RLog.Msg($"[{ModMain.ModName}] Spear {__instance._itemID} {__instance._swingType} raw damage {__instance._cachedMeleeImpactData.OriginalRawDamage:F2}.");
+        }
+
+        if (!_lit || Time.time < _nextIgnite || __instance.remotePlayer || other == null)
         {
             return;
         }
 
-        var right = LocalPlayer.Inventory.RightHandItem;
-        if (right == null || (right._itemID != ForestItemsModule.IncendiarySpearId && right._itemID != ForestItemsModule.UpgradedRockId))
+        var held = LocalPlayer.Inventory.RightHandItem?.ItemObject;
+        if (held == null || !__instance.transform.IsChildOf(held.transform))
         {
             return;
         }
 
         _nextIgnite = Time.time + IgniteCooldown;
-        Ignite(weapon.transform.position, reason);
+        Ignite(other.ClosestPointOnBounds(__instance.transform.position), "melee impact");
+    }
+
+    private static void SpearImpactPrefix(Ballistics.Bullet __instance, Ballistics.SurfaceImpactInfo surfaceImpactInfo)
+    {
+        if (Landings.Count == 0)
+        {
+            return;
+        }
+
+        var body = __instance.transform;
+        foreach (var landing in Landings)
+        {
+            if (!landing.Lit || landing.Body != body)
+            {
+                continue;
+            }
+
+            landing.Lit = false;
+            landing.LastBodyPosition = surfaceImpactInfo.rayHit.point;
+            if (!surfaceImpactInfo.isLiquid)
+            {
+                Ignite(landing.LastBodyPosition, "incendiary spear impact");
+            }
+
+            break;
+        }
     }
 
     private static Landing StartLanding(ForestItem item, bool lit)
@@ -522,6 +628,11 @@ internal static class ForestBehaviours
         keeper.Temporary = true;
         keeper.Until = Time.time + LandWatchSeconds;
         var landing = Landings.FindLast(entry => entry.Item == item && entry.Body == null && Time.time - entry.Since < 3f) ?? StartLanding(item, _lit && item.Id == ForestItemsModule.IncendiarySpearId);
+        if (landing.Lit)
+        {
+            ClearFlame();
+        }
+
         landing.Body = body;
         landing.LastBodyPosition = body.position;
         landing.Moved = Time.time;
@@ -570,12 +681,6 @@ internal static class ForestBehaviours
             if (Time.time - landing.Moved < 0.3f)
             {
                 continue;
-            }
-
-            if (landing.Lit && !landing.Ignited)
-            {
-                landing.Ignited = true;
-                Ignite(landing.LastBodyPosition, "incendiary spear landing");
             }
 
             var found = GameTools.PickupsNear(landing.LastBodyPosition, BodySearchRadius, landing.Item.Template);
@@ -641,10 +746,10 @@ internal static class ForestBehaviours
 
         try
         {
+            var held = ItemDatabaseManager.ItemById(ItemTools.Identifiers.Molotov)._heldPrefab;
+            var controller = held != null ? held.GetComponentInChildren<MolotovWeaponController>(true) : null;
             if (_flameParts.Count == 0)
             {
-                var held = ItemDatabaseManager.ItemById(ItemTools.Identifiers.Molotov)._heldPrefab;
-                var controller = held != null ? held.GetComponentInChildren<MolotovWeaponController>(true) : null;
                 var active = controller?._effectController?._activeObjects;
                 if (active != null)
                 {
@@ -660,12 +765,12 @@ internal static class ForestBehaviours
 
             if (_fireTemplate == null)
             {
-                var molotov = GameTools.FindLoaded<global::Molotov>();
+                var molotov = controller?._litAmmo?.ProjectileInfo?.impactObject?.GetComponent<global::Molotov>();
                 _fireTemplate = molotov?._explosion;
             }
 
             _templatesSearched = _flameParts.Count > 0 && _fireTemplate != null;
-            RLog.Msg($"[{ModMain.ModName}] Incendiary templates: {_flameParts.Count} flame part(s) [{string.Join(", ", _flameParts.ConvertAll(part => part.name))}], fire '{(_fireTemplate != null ? _fireTemplate.name : "none, a molotov has to be loaded first")}'.");
+            RLog.Msg($"[{ModMain.ModName}] Incendiary templates: {_flameParts.Count} flame part(s) [{string.Join(", ", _flameParts.ConvertAll(part => part.name))}], fire '{(_fireTemplate != null ? _fireTemplate.name : "missing lit Molotov impact")}'.");
         }
         catch (Exception exception)
         {

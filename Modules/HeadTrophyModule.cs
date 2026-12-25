@@ -282,6 +282,11 @@ internal sealed class HeadTrophyModule : IModule
 
     private static void OnHeldItemInitialized(GameObject held, InventoryProps.PropDefinition definition, ItemInstance itemInstance)
     {
+        if (!SessionSync.Active)
+        {
+            return;
+        }
+
         if (held != null && itemInstance != null && IsHead(itemInstance._itemID))
         {
             RLog.Msg($"[{ModMain.ModName}] Head {itemInstance._itemID} is now held ('{held.name}').");
@@ -322,7 +327,7 @@ internal sealed class HeadTrophyModule : IModule
 
         var copy = CopyInactive(template.gameObject);
         copy.name = $"{kind.Title.Replace(" ", string.Empty)}LayoutGroup";
-        copy.transform.localPosition = template.transform.localPosition + new Vector3(0.12f, 0f, 0f);
+        ForestItemsModule.PositionOnMat(copy.transform, kind.Id);
         var group = copy.GetComponent<InventoryLayoutItemGroup>();
         group._itemId = kind.Id;
         group._startDisabled = false;
