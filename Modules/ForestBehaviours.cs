@@ -74,6 +74,7 @@ internal static class ForestBehaviours
     private static float _savedSnow;
     private static float _savedFrost;
     private static float _setFrost;
+    private static float _retryRacketsAt;
     private static float _nextAxeScan;
     private static float _fastThrowUntil = -1f;
     private static float _savedAnimatorSpeed = 1f;
@@ -114,6 +115,7 @@ internal static class ForestBehaviours
         Landings.Clear();
         _thrown = null;
         RacketCarts.Clear();
+        _retryRacketsAt = 0f;
         AxeGuns.Clear();
         EndFastThrow("scene changed");
         _lastRightId = 0;
@@ -386,7 +388,18 @@ internal static class ForestBehaviours
             KeepBoots();
         }
 
-        SpawnRackets();
+        if (Time.time >= _retryRacketsAt)
+        {
+            try
+            {
+                SpawnRackets();
+            }
+            catch (Exception exception)
+            {
+                _retryRacketsAt = Time.time + 30f;
+                RLog.Error($"[{ModMain.ModName}] Tennis racket scan failed. Retrying in 30 seconds. Other Forest items remain active. {exception}");
+            }
+        }
 
         if (Time.time >= _nextAxeScan)
         {
@@ -923,10 +936,23 @@ internal static class ForestBehaviours
 
             var side = Vector3.Dot(player - cart.position, cart.right) >= 0f ? 1f : -1f;
             var top = cart.TransformPoint(new Vector3(bounds.center.x + side * 0.28f, bounds.max.y + 0.003f, bounds.center.z));
-            var racket = GameTools.SpawnPickup(ItemDatabaseManager.ItemById(ForestItemsModule.TennisRacketId), top,
-                Quaternion.LookRotation(cart.up, cart.forward), Vector3.zero, isDynamic: false);
+            var cartId = cart.GetInstanceID();
+            RacketCarts.Add(cartId);
+            GameObject? racket;
+            try
+            {
+                racket = GameTools.SpawnPickup(ItemDatabaseManager.ItemById(ForestItemsModule.TennisRacketId), top,
+                    Quaternion.LookRotation(cart.up, cart.forward), Vector3.zero, isDynamic: false);
+            }
+            catch (Exception exception)
+            {
+                RLog.Error($"[{ModMain.ModName}] Tennis racket spawn failed on cart {cartId} at {top}. Skipping this cart until reload. {exception}");
+                continue;
+            }
+
             if (racket == null)
             {
+                RLog.Warning($"[{ModMain.ModName}] No tennis racket pickup returned for cart {cartId} at {top}. Skipping this cart until reload.");
                 continue;
             }
 
@@ -940,7 +966,6 @@ internal static class ForestBehaviours
             }
 
             racket.transform.SetParent(cart, true);
-            RacketCarts.Add(cart.GetInstanceID());
             RLog.Msg($"[{ModMain.ModName}] Placed a static Tennis Racket on '{cart.name}' at {top}, cart at {cart.position}.");
         }
     }

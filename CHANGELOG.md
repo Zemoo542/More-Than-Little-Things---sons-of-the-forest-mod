@@ -2,7 +2,8 @@
 
 ## 1.0.3
 
-- Fixed low melee and thrown damage on upgraded and incendiary spears. They now deal 1.5× the damage of a crafted spear.
+- Fixed a failed tennis racket spawn stopping other The Forest item features for the rest of the session.
+- Fixed low melee and thrown damage on upgraded and incendiary spears. They now deal 1.5Ã— the damage of a crafted spear.
 - Fixed incendiary spear ignition and fire on impact. The Incendiary Spear and Upgraded Rock now use the game's standard lighting prompt.
 - Reorganized the inventory to reduce overlap. Spears are grouped together, the Brute Club sits beside the Crafted Club, and bags are grouped with their contents.
 - Rabbit Fur Boots can now be worn or removed with left-click. Their bonuses apply only while worn. Other players can see the boots in co-op, and wearing them leaves Tactical Soldier clothing slots alone.
