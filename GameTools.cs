@@ -25,6 +25,8 @@ internal static class GameTools
     private static ParticleSystem? _smokeTemplate;
     private static ParticleSystem? _bloodEmitter;
     private static bool _hungerUnavailable;
+    private static readonly List<VailActor> Actors = new();
+    private static int _actorFrame = -1;
 
     internal static void MakeHungry(VailActor actor, bool log)
     {
@@ -281,13 +283,13 @@ internal static class GameTools
             spVelocity: new Il2CppSystem.Nullable<Vector3>(), spAngularVelocity: new Il2CppSystem.Nullable<Vector3>());
     }
 
-    internal static List<PickUp> PickupsNear(Vector3 center, float radius, int itemId)
+    internal static List<PickUp> PickupsNear(Vector3 center, float radius, int itemId, int? otherId = null)
     {
         var result = new List<PickUp>();
         foreach (var collider in Physics.OverlapSphere(center, radius, Layers.PickUpMask, QueryTriggerInteraction.Collide))
         {
             var pickup = collider.GetComponentInParent<PickUp>();
-            if (pickup != null && pickup._itemId == itemId && !result.Contains(pickup))
+            if (pickup != null && (pickup._itemId == itemId || pickup._itemId == otherId) && !result.Contains(pickup))
             {
                 result.Add(pickup);
             }
@@ -298,22 +300,27 @@ internal static class GameTools
 
     internal static List<VailActor> ActiveActors()
     {
-        var result = new List<VailActor>();
-        var manager = VailActorManager._instance;
-        if (manager == null || manager._activeActors == null)
+        var frame = Time.frameCount;
+        if (_actorFrame == frame)
         {
-            return result;
+            return Actors;
         }
 
-        foreach (var actor in manager._activeActors)
+        _actorFrame = frame;
+        Actors.Clear();
+        var active = VailActorManager._instance?._activeActors;
+        if (active != null)
         {
-            if (actor != null)
+            foreach (var actor in active)
             {
-                result.Add(actor);
+                if (actor != null)
+                {
+                    Actors.Add(actor);
+                }
             }
         }
 
-        return result;
+        return Actors;
     }
 
     internal static bool HasRoofOverhead(Vector3 position) => Physics.Raycast(position + Vector3.up * 0.5f, Vector3.up, 25f, Physics.AllLayers, QueryTriggerInteraction.Ignore);

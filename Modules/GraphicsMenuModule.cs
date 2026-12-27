@@ -17,6 +17,13 @@ internal sealed class GraphicsMenuModule : IModule
 {
     private const string RowPrefix = "MTLT_";
 
+    private static readonly Dictionary<string, string> Tooltips = new()
+    {
+        ["MTLT_Lod"] = "<color=#FFFF00>LOD</color> - CONTROLS HOW FAR AWAY OBJECTS, GRASS AND SMALL DETAILS REMAIN VISIBLE.",
+        ["MTLT_GlobalIllumination"] = "<color=#FFFF00>GLOBAL ILLUMINATION</color> - ADDS BOUNCED LIGHT FROM THE SUN, MOON AND NEARBY LIGHT SOURCES.",
+        ["MTLT_NightSky"] = "<color=#FFFF00>NIGHT SKY</color> - BRIGHTENS THE STARS AND ADDS SHOOTING STARS."
+    };
+
     private static bool _loggedMissingAnchor;
 
     public string Name => "Graphics Menu";
@@ -27,6 +34,8 @@ internal sealed class GraphicsMenuModule : IModule
     {
         harmony.Patch(AccessTools.Method(typeof(GraphicsOptionsGui), nameof(GraphicsOptionsGui.OnPostEnable)),
             postfix: new HarmonyMethod(typeof(GraphicsMenuModule), nameof(PostEnablePostfix)));
+        harmony.Patch(AccessTools.Method(typeof(OptionsGui), nameof(OptionsGui.RefreshToolTip)),
+            prefix: new HarmonyMethod(typeof(GraphicsMenuModule), nameof(RefreshTooltipPrefix)));
     }
 
     public void OnGameStart(string modFolder)
@@ -57,7 +66,7 @@ internal sealed class GraphicsMenuModule : IModule
             if (!_loggedMissingAnchor)
             {
                 _loggedMissingAnchor = true;
-                RLog.Error($"[{ModMain.ModName}] Options > Graphics has {dropdowns.Count} selector row(s), the LOD, Global Illumination and Night Sky rows were not added.");
+                RLog.Error($"[{ModMain.ModName}] Options > Graphics has {dropdowns.Count} selector row(s), the extra graphics rows were not added.");
             }
 
             return;
@@ -92,6 +101,45 @@ internal sealed class GraphicsMenuModule : IModule
         Row(source, "MTLT_NightSky", "Night Sky", Settings.Graphics.NightSky, NightSkyModule.Presets, index + 3);
     }
 
+    private static bool RefreshTooltipPrefix(OptionsGui __instance, Il2CppSystem.Collections.Generic.List<GameObject> __0)
+    {
+        if (__0 == null || __instance.TryCast<GraphicsOptionsGui>() == null)
+        {
+            return true;
+        }
+
+        var tooltip = __instance._tooltipController;
+        if (tooltip == null || tooltip._text == null)
+        {
+            return true;
+        }
+
+        foreach (var match in __0)
+        {
+            for (var current = match == null ? null : match.transform; current != null; current = current.parent)
+            {
+                var key = current.name;
+                if (!Tooltips.TryGetValue(key, out var message))
+                {
+                    continue;
+                }
+
+                tooltip._lastTooltipKey = key;
+                if (tooltip._text.text != message)
+                {
+                    tooltip._text.text = message;
+                }
+
+                tooltip._persistenceTimer = tooltip._persistenceDuration;
+                tooltip._alphaTarget = 1f;
+                tooltip.RefreshVisibility();
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private static void Row(Transform source, string name, string label, ConfigEntry<string> entry, string[] presets, int siblingIndex)
     {
         var parent = source.parent;
@@ -105,7 +153,7 @@ internal sealed class GraphicsMenuModule : IModule
             clone.name = name;
             foreach (var behaviour in clone.GetComponentsInChildren<MonoBehaviour>(true))
             {
-                if (behaviour != null && (behaviour.GetIl2CppType().Name.Contains("Locali", StringComparison.Ordinal) || behaviour.TryCast<EventTrigger>() != null || behaviour.TryCast<DropdownEventManager>() != null || behaviour.TryCast<SonsDropdownGamepadHelper>() != null))
+                if (behaviour != null && (behaviour.GetIl2CppType().Name.Contains("Locali", StringComparison.Ordinal) || behaviour.TryCast<EventTrigger>() != null || behaviour.TryCast<SonsDropdownGamepadHelper>() != null))
                 {
                     UnityEngine.Object.DestroyImmediate(behaviour);
                 }
@@ -127,6 +175,8 @@ internal sealed class GraphicsMenuModule : IModule
                 }
             }
 
+            var target = dropdown;
+            target.onValueChanged = new TMP_Dropdown.DropdownEvent();
             dropdown.ClearOptions();
             var options = new Il2CppSystem.Collections.Generic.List<string>();
             foreach (var preset in presets)
@@ -135,23 +185,26 @@ internal sealed class GraphicsMenuModule : IModule
             }
 
             dropdown.AddOptions(options);
-            var target = dropdown;
-            target.onValueChanged = new TMP_Dropdown.DropdownEvent();
+            var selector = clone.GetComponentInChildren<DropdownEventManager>(true);
+            if (selector == null)
+            {
+                RLog.Warning($"[{ModMain.ModName}] Missing graphics selector for {label}.");
+                UnityEngine.Object.Destroy(holder);
+                return;
+            }
+
+            selector._target = target;
+            selector._wrapAround = false;
+            selector._invert = false;
             target.onValueChanged.AddListener((UnityAction<int>)new Action<int>(value =>
             {
                 if (value >= 0 && value < presets.Length)
                 {
+                    selector.RefreshArrowSelectables(value, target.options);
                     entry.Value = presets[value];
                     RLog.Msg($"[{ModMain.ModName}] {label} set to {presets[value]} from the Graphics menu.");
                 }
             }));
-
-            foreach (var button in clone.GetComponentsInChildren<Button>(true))
-            {
-                var step = target.transform.InverseTransformPoint(button.transform.position).x < 0f ? -1 : 1;
-                button.onClick = new Button.ButtonClickedEvent();
-                button.onClick.AddListener((UnityAction)new Action(() => target.value = Mathf.Clamp(target.value + step, 0, presets.Length - 1)));
-            }
 
             clone.transform.SetParent(parent, false);
             UnityEngine.Object.Destroy(holder);
@@ -167,7 +220,9 @@ internal sealed class GraphicsMenuModule : IModule
         row.gameObject.SetActive(true);
         if (dropdown != null)
         {
-            dropdown.SetValueWithoutNotify(Math.Max(0, Array.IndexOf(presets, entry.Value)));
+            var value = Math.Max(0, Array.IndexOf(presets, entry.Value));
+            dropdown.SetValueWithoutNotify(value);
+            row.GetComponentInChildren<DropdownEventManager>(true)?.RefreshArrowSelectables(value, dropdown.options);
         }
     }
 

@@ -894,12 +894,25 @@ internal sealed class ForestItemsModule : IModule
             }
         }
 
-        var turn = !held && item.Id == ClimbingAxeId && target.GetComponentInParent<InventoryLayoutItemGroup>() != null
-            ? new Vector3(0f, 90f, 0f)
-            : item.Turn;
         var model = held && item.HeldSized > 0f ? ForestAssets.AttachSized(target, item.Key, item.HeldSized, item.Turn)
             : !held && item.Sized > 0f ? ForestAssets.AttachSized(target, item.Key, item.Sized, item.Turn)
-            : ForestAssets.Attach(target, item.Key, item.Scale, turn, surface);
+            : ForestAssets.Attach(target, item.Key, item.Scale, item.Turn, surface);
+        if (!held && model != null && item.Id is TennisRacketId or ClimbingAxeId or FurBootsId)
+        {
+            var group = target.GetComponentInParent<InventoryLayoutItemGroup>(true);
+            if (group != null && group._itemId == item.Id)
+            {
+                if (item.Id == FurBootsId)
+                {
+                    ForestAssets.StandBootsOnMat(model.transform, group.transform, item.Key);
+                }
+                else
+                {
+                    ForestAssets.LayToolOnMat(model.transform, group.transform, item.Key, item.Id == ClimbingAxeId);
+                }
+            }
+        }
+
         if (model != null && item.NoShadow)
         {
             foreach (var renderer in model.GetComponentsInChildren<Renderer>(true))
@@ -1091,14 +1104,14 @@ internal sealed class ForestItemsModule : IModule
                 var (toolX, toolZ, toolScale) = group.name switch
                 {
                     "CraftedSpearLayoutGroup" => (0.985f, 1.61f, 0.59f),
-                    "TorchLayoutGroup" => (1.355f, 1.53f, 0.75f),
-                    "CraftedAxeLayoutGroup" => (1.395f, 1.74f, 0.74f),
-                    "CraftedClubLayoutGroup" => (1.45f, 1.54f, 0.72f),
-                    "FireAxeLayoutGroup" => (1.625f, 1.64f, 0.73f),
-                    "ModernAxeLayoutGroup" => (1.687f, 1.48f, 0.73f),
+                    "TorchLayoutGroup" => (1.355f, 1.54f, 0.80f),
+                    "CraftedAxeLayoutGroup" => (1.395f, 1.75f, 0.80f),
+                    "CraftedClubLayoutGroup" => (1.45f, 1.56f, 0.78f),
+                    "FireAxeLayoutGroup" => (1.625f, 1.66f, 0.78f),
+                    "ModernAxeLayoutGroup" => (1.687f, 1.50f, 0.79f),
                     "PickaxeLayoutGroup" => (1.766f, 1.44f, 0.71f),
                     "GolfPutterLayoutGroup" => (1.85f, 1.61f, 0.71f),
-                    "KatanaLayoutGroup" => (1.905f, 1.42f, 0.72f),
+                    "KatanaLayoutGroup" => (1.905f, 1.45f, 0.78f),
                     "ShovelLayoutGroup" => (1.97f, 1.75f, 0.72f),
                     _ => (0f, 0f, 0f)
                 };
@@ -1118,25 +1131,29 @@ internal sealed class ForestItemsModule : IModule
             UpgradedSpearId => (1.075f, 1.61f, 0.59f),
             IncendiarySpearId => (1.17f, 1.61f, 0.59f),
             EmptyIncendiarySpearId => (1.27f, 1.61f, 0.59f),
-            TennisRacketId => (1.36f, 1.035f, 0.52f),
-            BruteClubModule.ClubId => (1.54f, 1.54f, 0.70f),
-            ClimbingAxeId => (1.57f, 1.095f, 0.73f),
-            UpgradedRockId => (1.72f, 1.15f, 0.46f),
-            RabbitHideId => (1.89f, 1.15f, 0.67f),
-            FurBootsId => (1.09f, 1.04f, 1.05f),
+            TennisRacketId => (1.369f, 1.071f, 0.55f),
+            BruteClubModule.ClubId => (1.54f, 1.56f, 0.76f),
+            ClimbingAxeId => (1.465f, 1.16f, 0.67f),
+            UpgradedRockId => (1.70f, 1.16f, 0.62f),
+            RabbitHideId => (1.90f, 1.16f, 0.71f),
+            FurBootsId => (1.062f, 1.065f, 1.05f),
             HeadTrophyModule.FrogHeadId => (1.625f, 0.985f, 1f),
             HeadTrophyModule.TurtleHeadId => (1.735f, 0.985f, 1f),
             HeadTrophyModule.SharkHeadId => (1.88f, 0.99f, 0.43f),
             _ => throw new ArgumentOutOfRangeException(nameof(id))
         };
-        if (id == TennisRacketId)
+        if (id is TennisRacketId or ClimbingAxeId)
         {
             slot.localRotation = Quaternion.Euler(0f, -90f, 0f);
         }
 
-        slot.localPosition = new Vector3(x, z < 1.1f ? 0.06f : 0.025f, z);
+        var height = id switch
+        {
+            TennisRacketId or ClimbingAxeId or FurBootsId => 0.008f,
+            _ => z < 1.1f ? 0.06f : 0.025f
+        };
+        slot.localPosition = new Vector3(x, height, z);
         slot.localScale = Vector3.one * scale;
-        RLog.Msg($"[{ModMain.ModName}] Inventory {slot.name} at {slot.localPosition} with scale {scale}.");
     }
 
     private static bool AddInventoryGroup(ForestItem item)

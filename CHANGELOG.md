@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.4
+
+- Enlarged the Upgraded Rock, Katana, several axes and other inventory items. Adjusted spacing to reduce overlap.
+- Rabbit Fur Boots now stand upright side by side. The Climbing Axe and Tennis Racket lie flat on the mat, clear of the sticks.
+- Added hover descriptions for LOD, Global Illumination and Night Sky. Their arrows now match the game's disabled arrows at the first and last options.
+- Golf carts now retry spawning tennis rackets if the item data isn't ready yet.
+- Reduced repeated checks for wildlife and nearby dropped meat and fish.
+
 ## 1.0.3
 
 - Fixed a failed tennis racket spawn stopping other The Forest item features for the rest of the session.

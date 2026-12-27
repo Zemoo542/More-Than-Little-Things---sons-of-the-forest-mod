@@ -246,7 +246,6 @@ public class ModMain : SonsMod, IOnUpdateReceiver
                 continue;
             }
 
-            var started = PerfMonitor.Start();
             try
             {
                 module.Update();
@@ -256,10 +255,6 @@ public class ModMain : SonsMod, IOnUpdateReceiver
                 _failed.Add(module);
                 RLog.Error($"[{ModName}] {module.Name} stopped for this session after an error: {exception}");
             }
-
-            PerfMonitor.Stop(module.Name, started);
         }
-
-        PerfMonitor.EndFrame();
     }
 }

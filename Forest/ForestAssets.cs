@@ -257,6 +257,53 @@ internal static class ForestAssets
         }
     }
 
+    internal static void LayToolOnMat(Transform model, Transform slot, string key, bool axe)
+    {
+        var bounds = Visuals[key].Bounds;
+        var rotation = axe ? Quaternion.LookRotation(Vector3.right, Vector3.forward) : Quaternion.Euler(90f, 0f, 0f);
+        var width = axe ? 0.34f : 0.68f;
+        model.rotation = slot.rotation * rotation;
+        model.localScale = Vector3.one * (width * slot.lossyScale.x / (bounds.size.y * Mathf.Max(0.0001f, model.parent.lossyScale.x)));
+        var contact = bounds.center;
+        if (axe)
+        {
+            contact.x = bounds.min.x;
+        }
+        else
+        {
+            contact.z = bounds.max.z;
+        }
+
+        model.position += slot.position - model.TransformPoint(contact);
+    }
+
+    internal static void StandBootsOnMat(Transform model, Transform slot, string key)
+    {
+        model.rotation = slot.parent.rotation * Quaternion.Euler(0f, 180f, 0f);
+        model.localScale = Vector3.one * (0.165f * slot.lossyScale.x / Mathf.Max(0.0001f, model.parent.lossyScale.x));
+        model.position = slot.position;
+        foreach (var part in Models[key].Parts)
+        {
+            var boot = model.Find(part.Name);
+            if (boot == null)
+            {
+                continue;
+            }
+
+            var m = part.Matrix;
+            var orientation = Quaternion.LookRotation(new Vector3(m[2], m[6], m[10]), new Vector3(m[1], m[5], m[9]));
+            var sole = float.MaxValue;
+            for (var i = 1; i < part.Positions.Length; i += 3)
+            {
+                sole = Mathf.Min(sole, part.Positions[i]);
+            }
+
+            boot.localRotation = Quaternion.Inverse(orientation);
+            var spacing = part.Name == "RabbitFurBoot_Left_OFFSET" ? -0.05f : 0.05f;
+            boot.localPosition = new Vector3(spacing, -sole, 0f) - boot.localRotation * new Vector3(m[3], m[7], m[11]);
+        }
+    }
+
     internal static GameObject WearBoot(Transform foot, string key, ForestVisual visual, bool left, int layer)
     {
         var name = left ? "RabbitFurBoot_Left_OFFSET" : "Inv_RabbitFurBoots_OFFSET";

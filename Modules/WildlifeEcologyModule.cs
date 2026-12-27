@@ -21,7 +21,6 @@ internal sealed class WildlifeEcologyModule : IModule
     private const float BirdReturnSeconds = 90f;
     private const float NoticeDistance = 8f;
     private const float EatDistance = 3f;
-    private static readonly int[] LureItems = { ItemTools.Identifiers.Meat, ItemTools.Identifiers.Fish };
     private static readonly VailActorTypeId[] BirdTypes = { VailActorTypeId.Seagull, VailActorTypeId.Bluebird };
 
     private sealed class Lure
@@ -139,15 +138,12 @@ internal sealed class WildlifeEcologyModule : IModule
         if (Time.time >= _nextLureScan)
         {
             _nextLureScan = Time.time + LureScanInterval;
-            foreach (var itemId in LureItems)
+            foreach (var pickup in GameTools.PickupsNear(player, Settings.Wildlife.LureScanRadius.Value, ItemTools.Identifiers.Meat, ItemTools.Identifiers.Fish))
             {
-                foreach (var pickup in GameTools.PickupsNear(player, Settings.Wildlife.LureScanRadius.Value, itemId))
+                var id = pickup.GetInstanceID();
+                if (!Lures.ContainsKey(id) && pickup.TryCast<GatherablePickup>() == null && pickup.name != WaterGoreAndSharksModule.BaitName)
                 {
-                    var id = pickup.GetInstanceID();
-                    if (!Lures.ContainsKey(id) && pickup.TryCast<GatherablePickup>() == null && pickup.name != WaterGoreAndSharksModule.BaitName)
-                    {
-                        AddLure(id, pickup);
-                    }
+                    AddLure(id, pickup);
                 }
             }
         }

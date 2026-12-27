@@ -896,6 +896,13 @@ internal static class ForestBehaviours
             return;
         }
 
+        var racketData = ItemDatabaseManager.ItemById(ForestItemsModule.TennisRacketId);
+        if (racketData == null)
+        {
+            _retryRacketsAt = Time.time + 30f;
+            return;
+        }
+
         var player = LocalPlayer.Transform.position;
         foreach (var collider in Physics.OverlapSphere(player, RacketSearchRadius, Physics.AllLayers, QueryTriggerInteraction.Ignore))
         {
@@ -941,7 +948,7 @@ internal static class ForestBehaviours
             GameObject? racket;
             try
             {
-                racket = GameTools.SpawnPickup(ItemDatabaseManager.ItemById(ForestItemsModule.TennisRacketId), top,
+                racket = GameTools.SpawnPickup(racketData, top,
                     Quaternion.LookRotation(cart.up, cart.forward), Vector3.zero, isDynamic: false);
             }
             catch (Exception exception)
