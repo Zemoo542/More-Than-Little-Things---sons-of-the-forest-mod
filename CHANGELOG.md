@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.5
+
+- Fixed a bug that could prevent you from opening the inventory, switching weapons or picking up items while holding the Brute Club, Tennis Racket or Climbing Axe.
+- Fixed the Climbing Axe sometimes leaving the rolled-up inventory mat in your hand. The axe is now put away before the inventory opens.
+
 ## 1.0.4
 
 - Enlarged the Upgraded Rock, Katana, several axes and other inventory items. Adjusted spacing to reduce overlap.

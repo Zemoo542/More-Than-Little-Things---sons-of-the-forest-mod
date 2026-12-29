@@ -28,6 +28,7 @@ internal static class ForestClimbing
     private const string StrainEvent = "event:/player/foley/climb/climb_strain";
     private static readonly System.Text.RegularExpressions.Regex TreeHeight = new(@"^_Tree[A-Za-z]+?(\d+)M", System.Text.RegularExpressions.RegexOptions.Compiled);
 
+    private static readonly int ClubIdle = Animator.StringToHash("upperBody.Weapons.Club.IdleClub");
     private static bool _climbing;
     private static bool _pulling;
     private static Vector3 _normal;
@@ -47,10 +48,14 @@ internal static class ForestClimbing
     {
         harmony.Patch(AccessTools.Method(typeof(FirstPersonCharacter), nameof(FirstPersonCharacter.FixedUpdate)),
             prefix: new HarmonyMethod(typeof(ForestClimbing), nameof(FixedPrefix)));
+        harmony.Patch(AccessTools.Method(typeof(ClubWeaponController), nameof(ClubWeaponController.IsItemIdle)),
+            postfix: new HarmonyMethod(typeof(ForestClimbing), nameof(ClubIdlePostfix)));
         harmony.Patch(AccessTools.Method(typeof(PlayerInventory), nameof(PlayerInventory.IsInventoryToggleBlocked)),
             postfix: new HarmonyMethod(typeof(ForestClimbing), nameof(ToggleBlockedPostfix)));
-        harmony.Patch(AccessTools.Method(typeof(MeleeWeaponController), "Update"),
-            prefix: new HarmonyMethod(typeof(ForestClimbing), nameof(AttackPrefix)));
+        harmony.Patch(AccessTools.Method(typeof(MeleeWeaponController), nameof(MeleeWeaponController.Update)),
+            prefix: new HarmonyMethod(typeof(ForestClimbing), nameof(MeleeUpdatePrefix)));
+        harmony.Patch(AccessTools.Method(typeof(PlayerInventory), nameof(PlayerInventory.Open)),
+            prefix: new HarmonyMethod(typeof(ForestClimbing), nameof(OpenPrefix)));
     }
 
     internal static void Reset()
@@ -66,7 +71,7 @@ internal static class ForestClimbing
     internal static void Update(int rightId)
     {
         var holding = rightId == ForestItemsModule.ClimbingAxeId;
-        if (_climbing && !holding)
+        if (_climbing && (!holding || LocalPlayer.Inventory.CurrentView != PlayerInventory.PlayerViews.World))
         {
             Release(Vector3.zero, "put the axe away");
         }
@@ -336,22 +341,64 @@ internal static class ForestClimbing
         return true;
     }
 
-    private static void ToggleBlockedPostfix(ref bool __result)
+    private static void ClubIdlePostfix(ClubWeaponController __instance, ref bool __result)
     {
-        var character = LocalPlayer.FpCharacter;
-        if (!__result || _climbing || !_axeHeld || character == null || !character._isGrounded)
+        if (__result || !SessionSync.Active || _climbing || __instance.IsUnequipping || __instance.IsFirstLookRunning)
+        {
+            return;
+        }
+        var id = __instance._itemInstance?._itemID ?? 0;
+        var animator = __instance._playerAnimator;
+        if (!BruteClubModule.UsesClubAnimation(id) || animator == null || animator != LocalPlayer.Animator ||
+            LocalPlayer.Inventory == null || LocalPlayer.Inventory.RightHandItem?._itemID != id ||
+            LocalPlayer.Inventory._currentEquipState != PlayerInventory.HandEquipState.Idle)
         {
             return;
         }
 
-        if (Time.time >= _nextBlockLog)
-        {
-            _nextBlockLog = Time.time + 5f;
-            RLog.Msg($"[{ModMain.ModName}] The game blocked the inventory while the Climbing Axe is held on the ground; opening it anyway.");
-        }
-
-        __result = false;
+        var layer = animator.GetLayerIndex("upperBody");
+        __result = layer >= 0 && !animator.IsInTransition(layer) && animator.GetCurrentAnimatorStateInfo(layer).fullPathHash == ClubIdle;
     }
 
-    private static bool AttackPrefix() => LocalPlayer.Inventory == null || LocalPlayer.Inventory.RightHandItem?._itemID != ForestItemsModule.ClimbingAxeId;
+    private static void ToggleBlockedPostfix(PlayerInventory __instance, bool __result)
+    {
+        if (!__result || !SessionSync.Active || _climbing || Time.time < _nextBlockLog || __instance != LocalPlayer.Inventory)
+        {
+            return;
+        }
+
+        var item = __instance.RightHandItem;
+        if (item == null || !BruteClubModule.UsesClubAnimation(item._itemID))
+        {
+            return;
+        }
+
+        _nextBlockLog = Time.time + 5f;
+        var animator = LocalPlayer.Animator;
+        var animation = animator == null ? -1 : animator.GetInteger("RightHandHeldItemId");
+        var controller = item.ItemObject == null ? null : item.ItemObject.GetComponentInChildren<HeldControllerBase>(true);
+        var state = controller == null ? "no held controller" : $"first look {controller.IsFirstLookRunning}, idle {controller.IsItemIdle()}";
+        RLog.Msg($"[{ModMain.ModName}] Inventory blocked with item {item._itemID}, animator {animation}, {state}, equip state {__instance._currentEquipState}, toggle lock {__instance.BlockTogglingInventory}, view {__instance.CurrentView}.");
+    }
+
+    private static bool HoldingAxe(PlayerInventory inventory) =>
+        SessionSync.Active && Settings.Forest.Enabled.Value && inventory != null &&
+        inventory.RightHandItem?._itemID == ForestItemsModule.ClimbingAxeId;
+
+    private static bool MeleeUpdatePrefix(MeleeWeaponController __instance) =>
+        __instance._playerAnimator != LocalPlayer.Animator || !HoldingAxe(LocalPlayer.Inventory);
+
+    private static void OpenPrefix(PlayerInventory __instance)
+    {
+        if (__instance != LocalPlayer.Inventory || !HoldingAxe(__instance))
+        {
+            return;
+        }
+        if (_climbing)
+        {
+            Release(Vector3.zero, "opened inventory");
+        }
+        __instance.StashRightHandItem(false, true, true);
+        RLog.Msg($"[{ModMain.ModName}] Stashed climbing axe before opening the inventory.");
+    }
 }

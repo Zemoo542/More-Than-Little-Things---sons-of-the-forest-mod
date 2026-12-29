@@ -43,8 +43,6 @@ internal sealed class BruteClubModule : IModule
     private const int ClubPrefabId = 7710703;
     private const string ModelName = "MoreThanLittleThings_BruteClubModel";
     private static readonly string[] ClubWords = { "club", "weapon", "mace", "cudgel" };
-    private static readonly int HeldItemIdParam = Animator.StringToHash("RightHandHeldItemId");
-    private static readonly int HeldItemIdFloatParam = Animator.StringToHash("RightHandHeldItemIdFloat");
     private static Transform? _store;
     private static Mesh? _mesh;
     private static Material[]? _materials;
@@ -91,11 +89,35 @@ internal sealed class BruteClubModule : IModule
 
     public void Update()
     {
+    }
+
+    internal static bool UsesClubAnimation(int id) => id switch
+    {
+        ClubId => _registered && Settings.BruteClub.Enabled.Value,
+        ForestItemsModule.TennisRacketId or ForestItemsModule.ClimbingAxeId =>
+            ForestItemsModule.Registered && Settings.Forest.Enabled.Value,
+        _ => false
+    };
+
+    private static readonly int HeldId = Animator.StringToHash("RightHandHeldItemId");
+    private static readonly int HeldFloat = Animator.StringToHash("RightHandHeldItemIdFloat");
+
+    internal static void SyncClubAnimation()
+    {
         var animator = LocalPlayer.Animator;
-        if (animator != null && animator.GetInteger(HeldItemIdParam) == ClubId)
+        if (animator == null)
         {
-            animator.SetInteger(HeldItemIdParam, CraftedClubId);
-            animator.SetFloat(HeldItemIdFloatParam, CraftedClubId);
+            return;
+        }
+        var id = animator.GetInteger(HeldId);
+        if (UsesClubAnimation(id))
+        {
+            animator.SetInteger(HeldId, CraftedClubId);
+            animator.SetFloat(HeldFloat, CraftedClubId);
+        }
+        else if (id == CraftedClubId && UsesClubAnimation((int)animator.GetFloat(HeldFloat)))
+        {
+            animator.SetFloat(HeldFloat, CraftedClubId);
         }
     }
 

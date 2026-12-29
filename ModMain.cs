@@ -239,6 +239,7 @@ public class ModMain : SonsMod, IOnUpdateReceiver
             return;
         }
 
+        BruteClubModule.SyncClubAnimation();
         foreach (var module in _modules)
         {
             if (!module.Enabled || _failed.Contains(module))

@@ -323,8 +323,6 @@ internal sealed class ForestItemsModule : IModule
     private const int ResultTemplateId = 455;
     private const float ScanInterval = 1f;
 
-    private static readonly int HeldItemIdParam = Animator.StringToHash("RightHandHeldItemId");
-    private static readonly int HeldItemIdFloatParam = Animator.StringToHash("RightHandHeldItemIdFloat");
 
     internal static readonly ForestItem[] Items =
     {
@@ -433,7 +431,6 @@ internal sealed class ForestItemsModule : IModule
     private static bool _noticeDismissed;
     private static InventoryProps? _hookedProps;
     private static float _nextScan;
-    private static float _traceUntil;
     private static readonly HashSet<int> RaisedItems = new();
     internal static readonly Dictionary<string, int> ProjectileOwners = new();
     private static readonly Dictionary<IntPtr, string> RecipeTitles = new();
@@ -443,7 +440,6 @@ internal sealed class ForestItemsModule : IModule
     private static readonly HashSet<int> AppliedBags = new();
     private static readonly Dictionary<int, (string? Key, string Title, string Plural, string Shown, string ShownPlural)> OriginalTitles = new();
     private static bool _bagsChecked;
-    private static string _lastTrace = "";
     private static GUIStyle? _noticeStyle;
 
     public string Name => "The Forest Items";
@@ -549,12 +545,6 @@ internal sealed class ForestItemsModule : IModule
     {
         var right = LocalPlayer.Inventory.RightHandItem;
         var rightId = right != null ? right._itemID : 0;
-        var animator = LocalPlayer.Animator;
-        if (animator != null)
-        {
-            Trace(animator.GetInteger(HeldItemIdParam), rightId);
-        }
-
         ForestBehaviours.Update(rightId);
         ForestClimbing.Update(rightId);
         if (Time.time < _nextScan)
@@ -565,32 +555,6 @@ internal sealed class ForestItemsModule : IModule
         _nextScan = Time.time + ScanInterval;
         ApplyCapacity();
         ForestBehaviours.Slow();
-    }
-
-    private static void Trace(int raw, int rightId)
-    {
-        if (Find(rightId) != null)
-        {
-            _traceUntil = Time.time + 15f;
-        }
-
-        if (Time.time > _traceUntil)
-        {
-            return;
-        }
-
-        var active = new List<string>();
-        foreach (var identifier in LocalPlayer.Transform.GetComponentsInChildren<HeldItemIdentifier>(false))
-        {
-            active.Add($"{identifier._itemId}:{identifier.name}");
-        }
-
-        var state = $"right hand {rightId} x{(rightId != 0 ? LocalPlayer.Inventory.AmountOf(rightId) : 0)}, animator item {raw}, empty {LocalPlayer.Inventory.IsRightHandEmpty()}, active held [{string.Join(", ", active)}]";
-        if (state != _lastTrace)
-        {
-            _lastTrace = state;
-            RLog.Msg($"[{ModMain.ModName}] Held trace: {state}.");
-        }
     }
 
     internal static ForestItem? Find(int id) => id >= UpgradedRockId && id <= ClimbingAxeId ? Array.Find(Items, item => item.Id == id && item.Data != null) : null;
@@ -830,6 +794,13 @@ internal sealed class ForestItemsModule : IModule
                 identifier._itemId = item.Id;
             }
 
+            if (item.Id == ClimbingAxeId)
+            {
+                foreach (var controller in held.GetComponentsInChildren<Sons.Weapon.MeleeWeaponController>(true))
+                {
+                    controller._allowBlocking = false;
+                }
+            }
             if (item.IsSpear)
             {
                 foreach (var hit in held.GetComponentsInChildren<weaponInfo>(true))
