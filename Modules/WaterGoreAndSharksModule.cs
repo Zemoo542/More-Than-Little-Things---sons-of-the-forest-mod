@@ -142,6 +142,8 @@ internal sealed class WaterGoreAndSharksModule : IModule
         }
     }
 
+    internal static void ClearBleeding() => _bleedUntil=0;
+
     private static bool IsBleeding => Time.time < _bleedUntil;
 
     internal static float BleedSecondsLeft => Mathf.Max(0f, _bleedUntil - Time.time);
@@ -150,7 +152,7 @@ internal sealed class WaterGoreAndSharksModule : IModule
 
     private static void PlayerImpactPostfix(IImpactSender sender, IImpactData data)
     {
-        if (!Settings.WaterGore.Enabled.Value || data == null || data.WasBlocked || !CausesBleeding(sender, data))
+        if (ExecutionPreview.Protected || LocalPlayer.Stats==null || LocalPlayer.Stats.IsDead() || LocalPlayer.Stats.IsDying() || !Settings.WaterGore.Enabled.Value || data == null || data.WasBlocked || !CausesBleeding(sender, data))
         {
             return;
         }

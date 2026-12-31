@@ -81,6 +81,8 @@ internal static class GameTools
         ShotTargets[target.GetInstanceID()] = onShot;
     }
 
+    internal static void UnregisterShotTarget(GameObject target) => ShotTargets.Remove(target.GetInstanceID());
+
     private static bool ShotPrefix(PhysicalImpactReceiver __instance, IImpactData impactData)
     {
         if (!ShotTargets.TryGetValue(__instance.gameObject.GetInstanceID(), out var onShot))
@@ -283,6 +285,17 @@ internal static class GameTools
             spVelocity: new Il2CppSystem.Nullable<Vector3>(), spAngularVelocity: new Il2CppSystem.Nullable<Vector3>());
     }
 
+    private static readonly System.Reflection.PropertyInfo? PickupCache = typeof(PickUp).GetProperty("_itemDataCached");
+
+    internal static void SetPickupId(PickUp pickup, int itemId)
+    {
+        pickup._itemId = itemId;
+        if (PickupCache?.SetMethod != null && PickupCache.PropertyType == typeof(ItemData))
+        {
+            PickupCache.SetValue(pickup, null);
+        }
+    }
+
     internal static List<PickUp> PickupsNear(Vector3 center, float radius, int itemId, int? otherId = null)
     {
         var result = new List<PickUp>();
@@ -477,7 +490,7 @@ internal static class GameTools
         return path;
     }
 
-    internal static void PlayEvent(string path, Vector3 position)
+    internal static void PlayEvent(string path, Vector3 position, float volume = 1f)
     {
         if (string.IsNullOrEmpty(path) || !FMOD_StudioSystem.TryGetInstance(out var studio))
         {
@@ -491,6 +504,10 @@ internal static class GameTools
         }
 
         instance.set3DAttributes(FMODUnity.RuntimeUtils.To3DAttributes(position));
+        if (volume < 1f)
+        {
+            instance.setVolume(Mathf.Clamp01(volume));
+        }
         instance.start();
         instance.release();
     }

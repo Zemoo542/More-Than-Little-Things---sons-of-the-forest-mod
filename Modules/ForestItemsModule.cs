@@ -465,7 +465,6 @@ internal sealed class ForestItemsModule : IModule
         try
         {
             ForestBehaviours.Install(harmony);
-            ForestClimbing.Install(harmony);
         }
         catch (Exception exception)
         {
@@ -501,6 +500,7 @@ internal sealed class ForestItemsModule : IModule
             if (_hookedProps != props)
             {
                 props.RegisterOnHeldItemInitialized((Il2CppSystem.Action<GameObject, InventoryProps.PropDefinition, ItemInstance>)new Action<GameObject, InventoryProps.PropDefinition, ItemInstance>(OnHeldItemInitialized));
+                props.RegisterOnHeldItemRemoved((Il2CppSystem.Action<int, bool>)new Action<int, bool>(BruteClubModule.OnHeldItemRemoved));
                 _hookedProps = props;
             }
 
@@ -744,8 +744,7 @@ internal sealed class ForestItemsModule : IModule
             {
                 if (pick._itemId == item.Template)
                 {
-                    pick._itemId = item.Id;
-                    pick._itemDataCached = null;
+                    GameTools.SetPickupId(pick, item.Id);
                     pickups++;
                 }
             }
@@ -835,8 +834,7 @@ internal sealed class ForestItemsModule : IModule
             var pickup = Object.Instantiate(data._pickupPrefab, _store);
             pickup.name = name + "Pickup";
             var pick = pickup.GetComponent<PickUp>();
-            pick._itemId = item.Id;
-            pick._itemDataCached = null;
+            GameTools.SetPickupId(pick, item.Id);
             pickup.gameObject.AddComponent<ForestPickupVisual>();
             var entity = pickup.GetComponent<BoltEntity>();
             if (entity != null)
@@ -957,6 +955,7 @@ internal sealed class ForestItemsModule : IModule
         var item = itemInstance != null ? Find(itemInstance._itemID) : null;
         if (held != null && item != null)
         {
+            BruteClubModule.BeginHeldAnimation(held, item.Id);
             Watch(held, item.Id, true);
             if (item.IsSpear)
             {
@@ -1377,7 +1376,8 @@ internal sealed class ForestItemsModule : IModule
         }
 
         var title = __instance._inventoryItemInfoView?._title;
-        if (itemInstance == null || title == null || !OriginalTitles.ContainsKey(itemInstance._itemID))
+        if (itemInstance == null || title == null ||
+            (!OriginalTitles.ContainsKey(itemInstance._itemID) && Find(itemInstance._itemID) == null))
         {
             return;
         }

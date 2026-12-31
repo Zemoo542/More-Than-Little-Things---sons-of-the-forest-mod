@@ -3,10 +3,10 @@
     <TargetFramework>net6.0</TargetFramework>
     <AssemblyName>MoreThanLittleThings</AssemblyName>
     <RootNamespace>MoreThanLittleThings</RootNamespace>
-    <Version>1.0.5</Version>
-    <AssemblyVersion>1.0.5.0</AssemblyVersion>
-    <FileVersion>1.0.5.0</FileVersion>
-    <InformationalVersion>1.0.5</InformationalVersion>
+    <Version>1.1.0</Version>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <FileVersion>1.1.0.0</FileVersion>
+    <InformationalVersion>1.1.0</InformationalVersion>
     <Authors>Zemo</Authors>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
@@ -59,6 +59,10 @@
       <HintPath>$(GameLibsDir)\Sons.Item.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="UnityEngine.ImageConversionModule">
+      <HintPath>$(GameLibsDir)\UnityEngine.ImageConversionModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="Sons.FMOD">
       <HintPath>$(GameLibsDir)\Sons.FMOD.dll</HintPath>
       <Private>false</Private>
@@ -69,10 +73,6 @@
     </Reference>
     <Reference Include="FMOD.Unity">
       <HintPath>$(GameLibsDir)\FMOD.Unity.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="Sons.Input">
-      <HintPath>$(GameLibsDir)\Sons.Input.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="udpkit">
@@ -163,12 +163,12 @@
       <HintPath>$(GameLibsDir)\UnityEngine.PhysicsModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <Reference Include="Unity.InputSystem">
-      <HintPath>$(GameLibsDir)\Unity.InputSystem.dll</HintPath>
+    <Reference Include="Sons.Input">
+      <HintPath>$(GameLibsDir)\Sons.Input.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <Reference Include="AdvancedTerrainGrass">
-      <HintPath>$(GameLibsDir)\AdvancedTerrainGrass.dll</HintPath>
+    <Reference Include="Unity.InputSystem">
+      <HintPath>$(GameLibsDir)\Unity.InputSystem.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="Unity.RenderPipelines.Core.Runtime">
@@ -226,6 +226,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Modules\KitchenKnife.bin" LogicalName="MoreThanLittleThings.KitchenKnife" />
+    <EmbeddedResource Include="Modules\Executions.bin" LogicalName="MoreThanLittleThings.Executions" />
     <EmbeddedResource Include="Forest\ForestTypes.txt" LogicalName="MoreThanLittleThings.Forest.ForestTypes.txt" />
   </ItemGroup>
 

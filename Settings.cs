@@ -36,8 +36,19 @@ internal static class Settings
         Smoke.Create();
         Wet.Create();
         TrophyMenu.Create();
+        var executions=Category("Executions","Executions");
+        Executions=executions.CreateEntry("Enabled",true,"Enemy Executions",
+            "Play a finishing attack on lethal enemy hits. Teammates can interrupt the attacker.");
+        ExecutionEscape=executions.CreateEntry("Escape",false,"Mash to Escape",
+            "Mash left click or click once in green. A successful combat escape starts a shared 10-minute cooldown. Execution commands are exempt. The demon boss requires a teammate.");
+        RecoveryImmunity=executions.CreateEntry("RecoveryImmunity",true,"Revive and Rope Protection",
+            "Prevent damage during a multiplayer revive or rope escape and for 1.75 seconds afterward.");
         Forest.Create();
     }
+
+    internal static ConfigEntry<bool> Executions = null!;
+    internal static ConfigEntry<bool> RecoveryImmunity = null!;
+    internal static ConfigEntry<bool> ExecutionEscape = null!;
 
     private static void MigrateOldConfig()
     {

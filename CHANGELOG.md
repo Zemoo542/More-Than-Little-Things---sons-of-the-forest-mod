@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.1.0
+
+### Enemy executions
+
+- Added 20 enemy-specific finishing attacks for lethal hits. Enemy Executions is on by default and can be turned off in settings.
+- Teammates can interrupt an execution. Enable **Mash to Escape** to fight back by tapping left click or timing a click inside the green zone. A successful escape starts a shared 10-minute cooldown. The demon boss requires a teammate.
+- Added protection during multiplayer revives and rope escapes, plus 1.75 seconds afterward.
+- Added the `execution` console command to preview the animations without using your escape cooldown. Archers from Cannibal Archers are excluded from combat executions.
+
+### Weapons and inventory
+
+- Fixed a spear grip carrying over to the next weapon and blocking inventory access or weapon use.
+- Fixed the Incendiary Spear getting stuck in a stick pose that prevented lighting and throwing it.
+- Fixed the Climbing Axe, Tennis Racket and Brute Club repeatedly lowering and re-equipping when walking or running.
+- Fixed the rolled-up inventory mat remaining in hand after switching weapons. Item names now refresh when changing selections.
+
+### Compatibility
+
+- Object draw distance and culling settings keep working when the grass controls are unavailable.
+
 ## 1.0.5
 
 - Fixed a bug that could prevent you from opening the inventory, switching weapons or picking up items while holding the Brute Club, Tennis Racket or Climbing Axe.

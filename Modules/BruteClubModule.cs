@@ -8,6 +8,7 @@ using Sons.Gameplay;
 using Sons.Inventory;
 using Sons.Items.Core;
 using Sons.Player;
+using Sons.Weapon;
 using SonsSdk;
 using SonsSdk.Networking;
 using TheForest.Items.Inventory;
@@ -61,6 +62,8 @@ internal sealed class BruteClubModule : IModule
 
     public void OnGameStart(string modFolder)
     {
+        _lastTemplate = 0;
+        _equippingSpear = null;
         if (!_registered)
         {
             return;
@@ -102,23 +105,186 @@ internal sealed class BruteClubModule : IModule
     private static readonly int HeldId = Animator.StringToHash("RightHandHeldItemId");
     private static readonly int HeldFloat = Animator.StringToHash("RightHandHeldItemIdFloat");
 
-    internal static void SyncClubAnimation()
+    internal static int AnimationTemplate(int id)
     {
+        if (UsesClubAnimation(id)) return CraftedClubId;
+        if (id is ForestItemsModule.UpgradedSpearId or ForestItemsModule.IncendiarySpearId or ForestItemsModule.EmptyIncendiarySpearId
+            && ForestItemsModule.Registered && Settings.Forest.Enabled.Value)
+        {
+            return ItemTools.Identifiers.CraftedSpear;
+        }
+        return 0;
+    }
+
+    private static int _lastTemplate;
+
+    private static SpearWeaponController? _equippingSpear;
+
+    private static readonly int UpperIdle = Animator.StringToHash("upperBody.Idle.idle");
+
+    private static void ClearSpearGrip(Animator animator)
+    {
+        animator.SetBool("spearHeld", false);
+        animator.SetBool("spearRaiseBool", false);
+        animator.SetBool("spearThrowBool", false);
+        _equippingSpear = null;
+    }
+
+    internal static void OnHeldItemRemoved(int itemId, bool instant)
+    {
+        if (!SessionSync.Active) return;
+        var template = AnimationTemplate(itemId);
+        if (template == 0) return;
         var animator = LocalPlayer.Animator;
-        if (animator == null)
-        {
-            return;
-        }
+        if (animator == null) return;
+        if (template == CraftedClubId) animator.SetBool("stickHeld", false);
+        else ClearSpearGrip(animator);
+    }
+
+    internal static void BeginHeldAnimation(GameObject held, int itemId)
+    {
+        var template = AnimationTemplate(itemId);
+        if (template == 0) return;
+        _equippingSpear = template == ItemTools.Identifiers.CraftedSpear
+            ? held.GetComponentInChildren<SpearWeaponController>(true) : null;
+        var animator = LocalPlayer.Animator;
+        if (animator == null || LocalPlayer.Inventory?.IsInQuickSelect == true) return;
+        var previous = animator.GetInteger(HeldId);
+        if (previous == 0 && LocalPlayer.Inventory?.RightHandItem?._itemID != itemId) return;
+        if (previous != 0 && previous != itemId && previous != CraftedClubId && previous != ItemTools.Identifiers.CraftedSpear &&
+            AnimationTemplate(previous) == 0) return;
+        _lastTemplate = template;
+        animator.SetInteger(HeldId, template);
+        animator.SetFloat(HeldFloat, template);
+    }
+
+    internal static void EndHeldAnimation(int stashed)
+    {
+        _equippingSpear = null;
+        _lastTemplate = 0;
+        var animator = LocalPlayer.Animator;
+        if (animator == null) return;
+        var template = AnimationTemplate(stashed);
         var id = animator.GetInteger(HeldId);
-        if (UsesClubAnimation(id))
+        if (id == template || id == stashed) animator.SetInteger(HeldId, 0);
+        var blend = animator.GetFloat(HeldFloat);
+        if (blend == template || blend == stashed) animator.SetFloat(HeldFloat, 0);
+        if (template == CraftedClubId) animator.SetBool("stickHeld", false);
+        if (template != ItemTools.Identifiers.CraftedSpear) return;
+        ClearSpearGrip(animator);
+        if (animator.GetInteger(HeldId) != 0) return;
+        var layer = animator.GetLayerIndex("upperBody");
+        if (layer < 0 || animator.IsInTransition(layer)) return;
+        var pose = animator.GetCurrentAnimatorStateInfo(layer).shortNameHash;
+        if (IsSpearGrip(pose) && animator.HasState(layer, UpperIdle))
+            animator.Play(UpperIdle, layer, 0f);
+    }
+
+    internal static void SyncHeldAnimation()
+    {
+        var inventory = LocalPlayer.Inventory;
+        if (!SessionSync.Active || inventory == null || inventory.CurrentView != PlayerInventory.PlayerViews.World || inventory.IsInQuickSelect) return;
+        var animator = LocalPlayer.Animator;
+        if (animator == null) return;
+
+        var id = animator.GetInteger(HeldId);
+        var mapped = AnimationTemplate(id);
+        var spearHeld = animator.GetBool("spearHeld");
+        if (!spearHeld && mapped == 0 && _lastTemplate == 0 && _equippingSpear == null && id != CraftedClubId && id != ItemTools.Identifiers.CraftedSpear) return;
+        if (inventory._currentEquipState == PlayerInventory.HandEquipState.Idle)
         {
-            animator.SetInteger(HeldId, CraftedClubId);
-            animator.SetFloat(HeldFloat, CraftedClubId);
+            var current = inventory.RightHandItem;
+            var held = current?._itemID ?? 0;
+            var active = AnimationTemplate(held);
+            if (spearHeld && active != ItemTools.Identifiers.CraftedSpear && held != ItemTools.Identifiers.CraftedSpear &&
+                (held == 0 || (current?.ItemObject != null && current.ItemObject.GetComponentInChildren<SpearWeaponController>(true) == null)))
+            {
+                ClearSpearGrip(animator);
+                RLog.Msg($"[{ModMain.ModName}] Released stale spear grip for right hand {held}.");
+            }
+            if (active == 0)
+            {
+                _equippingSpear = null;
+                if (_lastTemplate != 0 && held == 0 && id == _lastTemplate)
+                    animator.SetInteger(HeldId, 0);
+                if (_lastTemplate != 0 && (id == held || held == 0 && id == _lastTemplate) && animator.GetFloat(HeldFloat) == _lastTemplate)
+                    animator.SetFloat(HeldFloat, held);
+                _lastTemplate = 0;
+                return;
+            }
+            if (mapped == 0 && id != CraftedClubId && id != ItemTools.Identifiers.CraftedSpear) return;
+            mapped = active;
+            var clubGrip = active == CraftedClubId;
+            if (animator.GetBool("stickHeld") != clubGrip) animator.SetBool("stickHeld", clubGrip);
+            if (active == ItemTools.Identifiers.CraftedSpear && !spearHeld && current?.ItemObject != null)
+            {
+                var controller = current.ItemObject.GetComponentInChildren<SpearWeaponController>(true);
+                if (controller != null && !controller.IsUnequipping && !controller.IsStashing &&
+                    !controller._isThrowing && !controller._inMidThrow && !controller._itemWasThrown)
+                    animator.SetBool("spearHeld", true);
+            }
+            if (id == active && current != null && RecoverHeldPose(animator, current, active)) return;
+            var spear = _equippingSpear;
+            if (spear != null && spear._playerAnimator == animator)
+            {
+                if (current == null || spear._itemInstance == null || spear._itemInstance.Pointer != current.Pointer ||
+                    spear.IsUnequipping || spear.IsStashing || spear._isThrowing || spear._inMidThrow || spear._itemWasThrown)
+                    _equippingSpear = null;
+                else if (!spear.IsFirstLookRunning && spear.IsItemIdle())
+                {
+                    _equippingSpear = null;
+                    spear.ShowItemRenderable(true);
+                    RLog.Msg($"[{ModMain.ModName}] Spear {held} equipped and renderable shown.");
+                }
+            }
         }
-        else if (id == CraftedClubId && UsesClubAnimation((int)animator.GetFloat(HeldFloat)))
+
+        if (mapped == 0) return;
+        _lastTemplate = mapped;
+        if (id != mapped) animator.SetInteger(HeldId, mapped);
+        if (animator.GetFloat(HeldFloat) != mapped) animator.SetFloat(HeldFloat, mapped);
+    }
+
+    private static bool IsSpearGrip(int pose) =>
+        pose == Sons.Animation.AnimationHashes.spearIdleHash ||
+        pose == Sons.Animation.AnimationHashes.spearIdleHighHash ||
+        pose == Sons.Animation.AnimationHashes.CraftedSpearIdleHash;
+
+    private static bool RecoverHeldPose(Animator animator, ItemInstance current, int template)
+    {
+        var layer = animator.GetLayerIndex("upperBody");
+        if (layer < 0 || animator.IsInTransition(layer)) return false;
+        var state = animator.GetCurrentAnimatorStateInfo(layer);
+        if (state.normalizedTime < .1f) return false;
+        var pose = state.shortNameHash;
+        var club = template == CraftedClubId;
+        if (pose != Sons.Animation.AnimationHashes.MoveStickHash &&
+            !(club ? IsSpearGrip(pose) : pose == Sons.Animation.AnimationHashes.IdleClubHash)) return false;
+
+        var weapon = current.ItemObject?.GetComponentInChildren<MeleeWeaponController>(true);
+        if (weapon == null || weapon._playerAnimator != animator || weapon._itemInstance?.Pointer != current.Pointer ||
+            weapon.IsFirstLookRunning || weapon.IsStashing || weapon.IsUnequipping ||
+            weapon._isHoldingAttack || weapon._isHoldingBlocking) return false;
+
+        var spear = weapon.TryCast<SpearWeaponController>();
+        if (club && weapon.TryCast<ClubWeaponController>() == null) return false;
+        if (!club && (spear == null || spear._isThrowing || spear._inMidThrow ||
+            spear._itemWasThrown || spear._attackWorker != null)) return false;
+
+        var idle = club ? Sons.Animation.AnimationHashes.IdleClubHash : Sons.Animation.AnimationHashes.spearIdleHash;
+        if (!animator.HasState(layer, idle))
         {
-            animator.SetFloat(HeldFloat, CraftedClubId);
+            var itemId = current._itemID;
+            RLog.Warning($"[{ModMain.ModName}] Missing idle {idle} on layer {layer}. Stashing stuck item {current._itemID}.");
+            LocalPlayer.Inventory.StashRightHandItem(false, false, true);
+            if (LocalPlayer.Inventory.RightHandItem == null) EndHeldAnimation(itemId);
+            return true;
         }
+        animator.CrossFadeInFixedTime(idle, .12f, layer);
+        _equippingSpear = spear;
+        if (club) weapon.ShowItemRenderable(true);
+        RLog.Msg($"[{ModMain.ModName}] Corrected pose {pose} to {idle} for {current._itemID}.");
+        return true;
     }
 
     internal static void TryRegister()
@@ -177,8 +343,7 @@ internal sealed class BruteClubModule : IModule
             var pickup = Object.Instantiate(item._pickupPrefab, _store);
             pickup.name = "BruteClubPickup";
             var pick = pickup.GetComponent<PickUp>();
-            pick._itemId = ClubId;
-            pick._itemDataCached = null;
+            GameTools.SetPickupId(pick, ClubId);
             pickup.gameObject.AddComponent<ClubVisual>();
             var entity = pickup.GetComponent<BoltEntity>();
             if (entity != null)
@@ -220,6 +385,7 @@ internal sealed class BruteClubModule : IModule
 
         if (held != null && itemInstance != null && itemInstance._itemID == ClubId)
         {
+            BeginHeldAnimation(held, ClubId);
             Watch(held);
         }
     }

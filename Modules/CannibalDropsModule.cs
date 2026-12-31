@@ -113,6 +113,7 @@ internal sealed class CannibalDropsModule : IModule
 
                 var name = mesh.name;
                 var club = BruteClubModule.IsClub(mesh);
+                if (club && ExecutionEffects.Disarmed(actor)) return true;
                 var bone = !body.isKinematic && Settings.Props.BoneDrops.Value &&
                     name.Contains("Bone", StringComparison.OrdinalIgnoreCase) && !name.Contains("armo", StringComparison.OrdinalIgnoreCase);
                 if (!club && !bone)

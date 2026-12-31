@@ -46,16 +46,20 @@ internal static class ForestClimbing
 
     internal static void Install(HarmonyLib.Harmony harmony)
     {
+        harmony.Patch(AccessTools.Method(typeof(PlayerInventory), nameof(PlayerInventory.Open)),
+            prefix: new HarmonyMethod(typeof(ForestClimbing), nameof(OpenPrefix)));
+        harmony.Patch(AccessTools.Method(typeof(PlayerInventory), nameof(PlayerInventory.Close)),
+            prefix: new HarmonyMethod(typeof(ForestClimbing), nameof(ClosePrefix)));
         harmony.Patch(AccessTools.Method(typeof(FirstPersonCharacter), nameof(FirstPersonCharacter.FixedUpdate)),
             prefix: new HarmonyMethod(typeof(ForestClimbing), nameof(FixedPrefix)));
         harmony.Patch(AccessTools.Method(typeof(ClubWeaponController), nameof(ClubWeaponController.IsItemIdle)),
-            postfix: new HarmonyMethod(typeof(ForestClimbing), nameof(ClubIdlePostfix)));
+            postfix: new HarmonyMethod(typeof(ForestClimbing), nameof(HeldIdlePostfix)));
+        harmony.Patch(AccessTools.Method(typeof(SpearWeaponController), nameof(SpearWeaponController.IsItemIdle)),
+            postfix: new HarmonyMethod(typeof(ForestClimbing), nameof(HeldIdlePostfix)));
         harmony.Patch(AccessTools.Method(typeof(PlayerInventory), nameof(PlayerInventory.IsInventoryToggleBlocked)),
             postfix: new HarmonyMethod(typeof(ForestClimbing), nameof(ToggleBlockedPostfix)));
         harmony.Patch(AccessTools.Method(typeof(MeleeWeaponController), nameof(MeleeWeaponController.Update)),
             prefix: new HarmonyMethod(typeof(ForestClimbing), nameof(MeleeUpdatePrefix)));
-        harmony.Patch(AccessTools.Method(typeof(PlayerInventory), nameof(PlayerInventory.Open)),
-            prefix: new HarmonyMethod(typeof(ForestClimbing), nameof(OpenPrefix)));
     }
 
     internal static void Reset()
@@ -341,23 +345,42 @@ internal static class ForestClimbing
         return true;
     }
 
-    private static void ClubIdlePostfix(ClubWeaponController __instance, ref bool __result)
+    private static void HeldIdlePostfix(HeldControllerBase __instance, ref bool __result)
     {
-        if (__result || !SessionSync.Active || _climbing || __instance.IsUnequipping || __instance.IsFirstLookRunning)
+        if (__result || !SessionSync.Active || _climbing || __instance.IsStashing || __instance.IsUnequipping || __instance.IsFirstLookRunning)
         {
             return;
         }
-        var id = __instance._itemInstance?._itemID ?? 0;
+        var item = __instance._itemInstance;
+        if (item == null) return;
         var animator = __instance._playerAnimator;
-        if (!BruteClubModule.UsesClubAnimation(id) || animator == null || animator != LocalPlayer.Animator ||
-            LocalPlayer.Inventory == null || LocalPlayer.Inventory.RightHandItem?._itemID != id ||
+        var template = BruteClubModule.AnimationTemplate(item._itemID);
+        if (template == 0 || animator == null || animator != LocalPlayer.Animator ||
+            LocalPlayer.Inventory == null || LocalPlayer.Inventory.RightHandItem?.Pointer != item.Pointer ||
             LocalPlayer.Inventory._currentEquipState != PlayerInventory.HandEquipState.Idle)
         {
             return;
         }
 
         var layer = animator.GetLayerIndex("upperBody");
-        __result = layer >= 0 && !animator.IsInTransition(layer) && animator.GetCurrentAnimatorStateInfo(layer).fullPathHash == ClubIdle;
+        if (layer < 0 || animator.IsInTransition(layer) || animator.GetInteger("RightHandHeldItemId") != template) return;
+        var state = animator.GetCurrentAnimatorStateInfo(layer);
+        if (template != ItemTools.Identifiers.CraftedSpear)
+        {
+            __result = state.fullPathHash == ClubIdle || state.shortNameHash == Sons.Animation.AnimationHashes.IdleClubHash ||
+                state.shortNameHash == Sons.Animation.AnimationHashes.MoveClubHash;
+            return;
+        }
+
+        var spear = __instance.TryCast<SpearWeaponController>();
+        if (spear == null || spear._isThrowing || spear._inMidThrow || spear._isHoldingAttack ||
+            spear._isHoldingBlocking || spear._attackWorker != null || spear._itemWasThrown) return;
+        var pose = state.shortNameHash;
+        __result = pose == Sons.Animation.AnimationHashes.spearIdleHash ||
+            pose == Sons.Animation.AnimationHashes.spearIdleHighHash ||
+            pose == Sons.Animation.AnimationHashes.CraftedSpearIdleHash ||
+            ((pose == Sons.Animation.AnimationHashes.spearStab1Hash || pose == Sons.Animation.AnimationHashes.spearStabHigh1Hash) &&
+             state.normalizedTime >= 1f && Time.time - spear._lastAttackTime > .65f);
     }
 
     private static void ToggleBlockedPostfix(PlayerInventory __instance, bool __result)
@@ -368,7 +391,7 @@ internal static class ForestClimbing
         }
 
         var item = __instance.RightHandItem;
-        if (item == null || !BruteClubModule.UsesClubAnimation(item._itemID))
+        if (item == null || BruteClubModule.AnimationTemplate(item._itemID) == 0)
         {
             return;
         }
@@ -376,9 +399,20 @@ internal static class ForestClimbing
         _nextBlockLog = Time.time + 5f;
         var animator = LocalPlayer.Animator;
         var animation = animator == null ? -1 : animator.GetInteger("RightHandHeldItemId");
+        var layer = animator == null ? -1 : animator.GetLayerIndex("upperBody");
+        var pose = "unknown";
+        if (animator != null && layer >= 0)
+        {
+            var upperBody = animator.GetCurrentAnimatorStateInfo(layer);
+            pose = $"{upperBody.shortNameHash} at {upperBody.normalizedTime:F2}, transitioning {animator.IsInTransition(layer)}";
+        }
+        var blend = animator == null ? -1f : animator.GetFloat("RightHandHeldItemIdFloat");
         var controller = item.ItemObject == null ? null : item.ItemObject.GetComponentInChildren<HeldControllerBase>(true);
+        var spear = controller?.TryCast<SpearWeaponController>();
+        if (spear != null)
+            RLog.Msg($"[{ModMain.ModName}] Spear block, throw {spear._isThrowing}/{spear._inMidThrow}/{spear._itemWasThrown}, attack {spear._attackWorker != null}/{spear._isHoldingAttack}, block {spear._isHoldingBlocking}, stash {spear.IsStashing}.");
         var state = controller == null ? "no held controller" : $"first look {controller.IsFirstLookRunning}, idle {controller.IsItemIdle()}";
-        RLog.Msg($"[{ModMain.ModName}] Inventory blocked with item {item._itemID}, animator {animation}, {state}, equip state {__instance._currentEquipState}, toggle lock {__instance.BlockTogglingInventory}, view {__instance.CurrentView}.");
+        RLog.Msg($"[{ModMain.ModName}] Inventory blocked with item {item._itemID}, animator {animation}/{blend}, pose {pose}, {state}, equip state {__instance._currentEquipState}, toggle lock {__instance.BlockTogglingInventory}, view {__instance.CurrentView}.");
     }
 
     private static bool HoldingAxe(PlayerInventory inventory) =>
@@ -388,9 +422,19 @@ internal static class ForestClimbing
     private static bool MeleeUpdatePrefix(MeleeWeaponController __instance) =>
         __instance._playerAnimator != LocalPlayer.Animator || !HoldingAxe(LocalPlayer.Inventory);
 
+    private static void ClosePrefix(PlayerInventory __instance)
+    {
+        if (!SessionSync.Active || __instance != LocalPlayer.Inventory) return;
+        var hud = HudGui._instance;
+        if (hud != null && BruteClubModule.AnimationTemplate(hud.GetHoveredItemInstance()?._itemID ?? 0) != 0)
+            hud.ClearHoveredItemInstance();
+    }
+
     private static void OpenPrefix(PlayerInventory __instance)
     {
-        if (__instance != LocalPlayer.Inventory || !HoldingAxe(__instance))
+        if (!SessionSync.Active || __instance != LocalPlayer.Inventory) return;
+        var held = __instance.RightHandItem?._itemID ?? 0;
+        if (BruteClubModule.AnimationTemplate(held) == 0)
         {
             return;
         }
@@ -399,6 +443,8 @@ internal static class ForestClimbing
             Release(Vector3.zero, "opened inventory");
         }
         __instance.StashRightHandItem(false, true, true);
-        RLog.Msg($"[{ModMain.ModName}] Stashed climbing axe before opening the inventory.");
+        if (__instance.RightHandItem == null)
+            BruteClubModule.EndHeldAnimation(held);
+        RLog.Msg($"[{ModMain.ModName}] Inventory opening after stashing {held}, right hand {__instance.RightHandItem?._itemID ?? 0}.");
     }
 }

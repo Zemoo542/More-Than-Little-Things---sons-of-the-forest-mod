@@ -231,8 +231,7 @@ internal sealed class HeadTrophyModule : IModule
         var pickup = Object.Instantiate(item._pickupPrefab, _store);
         pickup.name = $"{kind.Title.Replace(" ", string.Empty)}Pickup";
         var pick = pickup.GetComponent<PickUp>();
-        pick._itemId = kind.Id;
-        pick._itemDataCached = null;
+        GameTools.SetPickupId(pick, kind.Id);
         pickup.gameObject.AddComponent<HeadVisual>();
         var entity = pickup.GetComponent<BoltEntity>();
         if (entity != null)

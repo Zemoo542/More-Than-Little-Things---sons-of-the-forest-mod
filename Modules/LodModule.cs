@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using AdvancedTerrainGrass;
+using System.Reflection;
 using HarmonyLib;
 using RedLoader;
 using Sons.Lodding;
@@ -20,6 +20,8 @@ internal sealed class LodModule : IModule
     private static float[] _stippling = Array.Empty<float>();
     private static float _lodBias = -1f;
     private static string _applied = "";
+    private static MethodInfo? _grassInstance;
+    private static MethodInfo? _refreshGrass;
     private static float[]? _grassArgs;
     private static bool _grassUseLodMesh;
     private static readonly Dictionary<IntPtr, (float Renderer, float Shadows)> CullOriginals = new();
@@ -34,8 +36,17 @@ internal sealed class LodModule : IModule
 
     public void Install(HarmonyLib.Harmony harmony)
     {
-        harmony.Patch(AccessTools.Method(typeof(GrassManager), nameof(GrassManager.RefreshGrassRenderingSettings)),
-            prefix: new HarmonyMethod(typeof(LodModule), nameof(GrassPrefix)));
+        var grass = Type.GetType("AdvancedTerrainGrass.GrassManager, AdvancedTerrainGrass", false);
+        var get = grass?.GetMethod("GetInstance", BindingFlags.Static | BindingFlags.Public);
+        var refresh = grass?.GetMethod("RefreshGrassRenderingSettings", BindingFlags.Instance | BindingFlags.Public);
+        if (get == null || refresh == null || refresh.GetParameters().Length != 13)
+        {
+            RLog.Warning($"[{ModMain.ModName}] Grass controls unavailable. Object LOD and culling remain active.");
+            return;
+        }
+        harmony.Patch(refresh, prefix: new HarmonyMethod(typeof(LodModule), nameof(GrassPrefix)));
+        _grassInstance = get;
+        _refreshGrass = refresh;
     }
 
     private static void GrassPrefix(float t_DetailDensity, ref float t_CullDistance, ref float t_FadeLength, ref float t_CacheDistance, ref float t_SmallDetailFadeStart, ref float t_SmallDetailFadeLength, ref float t_DetailFadeStart, ref float t_DetailFadeLength, float t_ShadowStart, float t_ShadowFadeLength, float t_ShadowStartFoliage, float t_ShadowFadeLengthFoliage, bool t_UseLodMesh)
@@ -170,13 +181,26 @@ internal sealed class LodModule : IModule
         }
 
         var greebleNote = Greebles(CullFactor(preset));
-        var grass = GrassManager.GetInstance();
-        var grassNote = "grass not loaded yet";
-        if (grass != null && _grassArgs != null)
+        var grassNote = _refreshGrass == null ? "grass controls unavailable" : "grass not loaded yet";
+        if (_refreshGrass != null && _grassArgs != null)
         {
-            var a = _grassArgs;
-            grass.RefreshGrassRenderingSettings(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11], _grassUseLodMesh);
-            grassNote = $"grass x{GrassFactor(preset):F2}";
+            try
+            {
+                var grass = _grassInstance!.Invoke(null, null) as Object;
+                if (grass != null)
+                {
+                    var args = new object[13];
+                    for (var i = 0; i < _grassArgs.Length; i++) args[i] = _grassArgs[i];
+                    args[12] = _grassUseLodMesh;
+                    _refreshGrass.Invoke(grass, args);
+                    grassNote = $"grass x{GrassFactor(preset):F2}";
+                }
+            }
+            catch (Exception error)
+            {
+                RLog.Error($"[{ModMain.ModName}] Grass refresh failed: {error}");
+                grassNote = "grass refresh failed";
+            }
         }
 
         var message = $"LOD preset {preset}: ranges x{factor:F2}, small objects x{SmallFactor(preset):F2}, fade-in x{FadeFactor(preset):F2}, lodBias {QualitySettings.lodBias:F2}, {grassNote}, {cullNote}, {gridNote}, {greebleNote}.";

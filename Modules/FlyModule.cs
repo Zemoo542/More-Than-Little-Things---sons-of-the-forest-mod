@@ -59,10 +59,11 @@ internal sealed class FlyModule : IModule
             var engine = console.GetType("ImprovedDebugConsole.Managers.AdvancedConsoleEngine", true)!;
             var register = engine.GetMethod("RegisterExternalCommand") ?? throw new MissingMethodException(engine.FullName, "RegisterExternalCommand");
             register.Invoke(null, new object?[] { "fly", "Toggle flight. Space rises, Left Ctrl descends and Shift speeds up.", new[] { "On/Off" }, null, true });
+            register.Invoke(null, new object?[] { "execution", "Use list for IDs, rescue <ID> to practice rescues solo, or stop to cancel.", new[] { "1-20/next/all", "1p/3p" }, null, true });
         }
         catch (Exception exception)
         {
-            RLog.Error($"[{ModMain.ModName}] Could not register fly autocomplete: {exception}");
+            RLog.Error($"[{ModMain.ModName}] Could not register command autocomplete: {exception}");
         }
     }
 

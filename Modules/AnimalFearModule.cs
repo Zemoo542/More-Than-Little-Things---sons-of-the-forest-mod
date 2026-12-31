@@ -15,7 +15,7 @@ internal sealed class AnimalFearModule : IModule
     private const float FishScanInterval = 0.25f;
     private const float FishFleeSeconds = 2.5f;
 
-    private static readonly HashSet<int> Guns = new()
+    internal static readonly HashSet<int> Guns = new()
     {
         ItemTools.Identifiers.CompactPistol, ItemTools.Identifiers.Revolver, ItemTools.Identifiers.Rifle, ItemTools.Identifiers.ShotgunPumpAction, GunsPlusMp7
     };

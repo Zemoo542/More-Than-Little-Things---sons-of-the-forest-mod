@@ -25,12 +25,19 @@ public class ModMain : SonsMod, IOnUpdateReceiver
 
     private readonly List<IModule> _modules = new();
     private readonly HashSet<IModule> _failed = new();
+    private readonly ExecutionPreview _preview = new();
     private readonly SessionSync _session = new();
     private readonly HarmonyLib.Harmony _harmony = new("Zemo.MoreThanLittleThings");
     private readonly List<(MethodBase Original, MethodInfo Patch, bool Prefix)> _suspended = new();
     private bool _pendingStart;
     private bool _inGame;
     private bool _worldLoading;
+
+    [DebugCommand("execution")]
+    private void ExecutionCommand(string args)
+    {
+        _preview.Command(args);
+    }
 
     [DebugCommand("fly")]
     private void FlyCommand(string args)
@@ -83,11 +90,29 @@ public class ModMain : SonsMod, IOnUpdateReceiver
         var harmony = _harmony;
         try
         {
+            ForestClimbing.Install(harmony);
+        }
+        catch (Exception exception)
+        {
+            RLog.Error($"[{ModName}] Held item and climbing hook install failed: {exception}");
+        }
+
+        try
+        {
             GameTools.InstallShotRouter(harmony);
         }
         catch (Exception exception)
         {
             RLog.Error($"[{ModName}] Shot router install failed: {exception}");
+        }
+
+        try
+        {
+            _preview.Install(harmony);
+        }
+        catch (Exception exception)
+        {
+            RLog.Error($"[{ModName}] Execution hook install failed: {exception}");
         }
 
         try
@@ -116,6 +141,9 @@ public class ModMain : SonsMod, IOnUpdateReceiver
     {
         FlyModule.RegisterAutocomplete();
         Packets.Register(_session);
+        Packets.Register(_preview);
+        GlobalEvents.OnLateUpdate.Subscribe(_preview.LateUpdate);
+        GlobalEvents.OnGUI.Subscribe(_preview.Draw);
         Settings.Splashes.SkipKey.Notify(WaterSplashModule.ToggleSkipMode);
         SettingsRegistry.CreateSettings(this, null, typeof(SettingsMenu));
     }
@@ -145,6 +173,8 @@ public class ModMain : SonsMod, IOnUpdateReceiver
 
     protected override void OnSonsSceneInitialized(ESonsScene sonsScene)
     {
+        _preview.Clear();
+        ExecutionPreview.ResetEscapeCooldown();
         _inGame = sonsScene == ESonsScene.Game;
         _worldLoading = sonsScene != ESonsScene.Title;
         AtTitle = sonsScene == ESonsScene.Title;
@@ -191,6 +221,7 @@ public class ModMain : SonsMod, IOnUpdateReceiver
             }
         }
 
+        _preview.Clear(false);
         _harmony.UnpatchSelf();
         FireRegistry.Clear();
         WornBoots.Clear();
@@ -208,6 +239,7 @@ public class ModMain : SonsMod, IOnUpdateReceiver
 
     public void OnUpdate()
     {
+        _preview.Update();
         if (_worldLoading || BoltNetwork.isRunning)
         {
             _session.Tick();
@@ -239,7 +271,7 @@ public class ModMain : SonsMod, IOnUpdateReceiver
             return;
         }
 
-        BruteClubModule.SyncClubAnimation();
+        BruteClubModule.SyncHeldAnimation();
         foreach (var module in _modules)
         {
             if (!module.Enabled || _failed.Contains(module))

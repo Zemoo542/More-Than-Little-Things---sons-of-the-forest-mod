@@ -729,7 +729,7 @@ internal static class ForestBehaviours
         }
     }
 
-    private static void Ignite(Vector3 point, string reason)
+    internal static void Ignite(Vector3 point, string reason)
     {
         FindTemplates();
         if (_fireTemplate != null)
@@ -748,6 +748,41 @@ internal static class ForestBehaviours
         }
 
         RLog.Msg($"[{ModMain.ModName}] Incendiary fire from {reason} at {point} ({(_fireTemplate != null ? "molotov fire" : "no fire template found")}).");
+    }
+
+    internal static void PreviewFlame(Transform anchor)
+    {
+        FindTemplates();
+        anchor.gameObject.SetActive(false);
+        var count = 0;
+        foreach (var part in _flameParts)
+        {
+            if (part == null || part.GetComponent<ParticleSystem>() == null || part.GetComponentInChildren<Collider>(true) != null)
+            {
+                continue;
+            }
+            var copy = Object.Instantiate(part, anchor, false);
+            copy.transform.localPosition = Vector3.zero;
+            foreach (var behaviour in copy.GetComponentsInChildren<MonoBehaviour>(true))
+            {
+                if (behaviour != null)
+                {
+                    Object.DestroyImmediate(behaviour);
+                }
+            }
+            copy.SetActive(true);
+            count++;
+        }
+        anchor.gameObject.SetActive(true);
+        foreach (var system in anchor.GetComponentsInChildren<ParticleSystem>(true))
+        {
+            system.gameObject.SetActive(true);
+            var main = system.main;
+            main.loop = true;
+            main.simulationSpace = ParticleSystemSimulationSpace.Local;
+            system.Play();
+        }
+        RLog.Msg($"[{ModMain.ModName}] Attached {count} visual flame sources to {anchor.name}.");
     }
 
     private static void FindTemplates()

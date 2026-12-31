@@ -264,6 +264,11 @@ public static class SettingsMenu
     [SettingsUiHeader("Trophy Head Menu")]
     public static ConfigEntry<bool> TrophyMenuEnabled => Settings.TrophyMenu.Enabled;
 
+    [SettingsUiHeader("Executions")]
+    public static ConfigEntry<bool> Executions => Settings.Executions;
+    public static ConfigEntry<bool> ExecutionEscape => Settings.ExecutionEscape;
+    public static ConfigEntry<bool> RecoveryImmunity => Settings.RecoveryImmunity;
+
     [SettingsUiHeader("The Forest Items")]
     public static ConfigEntry<bool> ForestEnabled => Settings.Forest.Enabled;
     public static ConfigEntry<string> ForestDataPath => Settings.Forest.DataPath;
