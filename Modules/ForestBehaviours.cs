@@ -472,7 +472,7 @@ internal static class ForestBehaviours
             return;
         }
 
-        var lighterId = PlayerInventory.GetPrimaryLighterId();
+        const int lighterId = ItemTools.Identifiers.PlasmaLighter;
         if (show)
         {
             var ignite = GameInput.GetInputActionFromName(GameInput.Actions.IgniteObject);

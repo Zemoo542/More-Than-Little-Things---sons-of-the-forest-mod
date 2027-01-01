@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Fixed a missing lighter method error that could disable all *The Forest* items for the rest of the session. The Incendiary Spear and Upgraded Rock now use the Plasma Lighter item ID directly.
+
 ## 1.1.0
 
 ### Enemy executions
